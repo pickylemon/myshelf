@@ -1,5 +1,6 @@
 package com.myshelf.auth.adapter.in.web;
 
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -10,10 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.myshelf.auth.application.model.IssuedAccessToken;
+import com.myshelf.auth.application.model.LoginResult;
 import com.myshelf.auth.application.port.in.LoginCommand;
 import com.myshelf.auth.application.port.in.LoginUseCase;
 import com.myshelf.auth.error.AuthErrorCode;
 import com.myshelf.auth.exception.AuthException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,10 +45,21 @@ class LoginControllerTest {
 
   @MockitoBean LoginUseCase loginUseCase;
 
+  @MockitoBean Clock clock;
+
   @Test
-  void validRequestReachesUseCaseAndReturnsAccessToken() throws Exception {
-    String issuedToken = "issued-access-token";
-    when(loginUseCase.login(any())).thenReturn(issuedToken);
+  void 로그인에_성공하면_액세스_토큰과_만료_시각을_반환하고_리프레시_쿠키를_설정한다() throws Exception {
+    Instant now = Instant.parse("2026-12-14T00:00:00Z");
+    Instant accessTokenExpiresAt = now.plus(Duration.ofMinutes(15));
+    Instant sessionExpiresAt = now.plus(Duration.ofDays(7));
+
+    when(clock.instant()).thenReturn(now);
+    when(loginUseCase.login(any()))
+        .thenReturn(
+            new LoginResult(
+                new IssuedAccessToken("issued-access-token", accessTokenExpiresAt),
+                "issued-refresh-token",
+                sessionExpiresAt));
 
     mockMvc
         .perform(
@@ -52,7 +69,19 @@ class LoginControllerTest {
                     objectMapper.writeValueAsString(
                         new LoginRequestBody("user@example.com", "raw-password"))))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.accessToken").value(issuedToken));
+        .andExpect(jsonPath("$.accessToken").value("issued-access-token"))
+        .andExpect(jsonPath("$.accessTokenExpiresAt").value(accessTokenExpiresAt.toString()))
+        .andExpect(jsonPath("$.refreshToken").doesNotExist())
+        .andExpect(
+            result ->
+                assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+                    .contains(
+                        "myshelf_refresh=issued-refresh-token",
+                        "HttpOnly",
+                        "Path=/api/auth",
+                        "Max-Age=604800",
+                        "SameSite=Lax",
+                        "Secure"));
 
     verify(loginUseCase).login(new LoginCommand("user@example.com", "raw-password"));
   }

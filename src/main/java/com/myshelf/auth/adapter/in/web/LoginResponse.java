@@ -1,3 +1,5 @@
 package com.myshelf.auth.adapter.in.web;
 
-public record LoginResponse(String accessToken) {}
+import java.time.Instant;
+
+public record LoginResponse(String accessToken, Instant accessTokenExpiresAt) {}

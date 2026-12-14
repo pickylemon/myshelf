@@ -1,26 +1,66 @@
 package com.myshelf.auth.application.service;
 
+import com.myshelf.auth.application.model.IssuedAccessToken;
+import com.myshelf.auth.application.model.IssuedRefreshToken;
+import com.myshelf.auth.application.model.LoginResult;
 import com.myshelf.auth.application.port.in.LoginCommand;
 import com.myshelf.auth.application.port.in.LoginUseCase;
 import com.myshelf.auth.application.port.out.AccessTokenIssuerPort;
+import com.myshelf.auth.application.port.out.AuthSessionPersistencePort;
 import com.myshelf.auth.application.port.out.AuthenticatedUser;
 import com.myshelf.auth.application.port.out.AuthenticationPort;
+import com.myshelf.auth.application.port.out.RefreshTokenPersistencePort;
+import com.myshelf.auth.application.port.out.RefreshTokenPort;
+import com.myshelf.auth.config.AuthSessionProperties;
+import com.myshelf.auth.domain.AuthSession;
+import com.myshelf.auth.domain.RefreshToken;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class AuthService implements LoginUseCase {
   private final AuthenticationPort authenticationPort;
   private final AccessTokenIssuerPort accessTokenIssuerPort;
+  private final RefreshTokenPort refreshTokenPort;
+  private final AuthSessionPersistencePort authSessionPersistencePort;
+  private final RefreshTokenPersistencePort refreshTokenPersistencePort;
+  private final AuthSessionProperties authSessionProperties;
+  private final Clock clock;
 
   @Override
-  public String login(LoginCommand loginCommand) {
-    // 사용자 조회와 비밀번호 검증은 인증 포트에 위임한다.
+  @Transactional
+  public LoginResult login(LoginCommand loginCommand) {
+    // 1. 인증 포트에 사용자 조회와 비밀번호 검증을 맡긴다.
     AuthenticatedUser user =
         authenticationPort.authenticate(loginCommand.email(), loginCommand.password());
 
-    // 2. AccessToken 발급 및 반환
-    return accessTokenIssuerPort.issue(user.userId());
+    // 2. AccessToken 발급
+    IssuedAccessToken accessToken = accessTokenIssuerPort.issue(user.userId());
+
+    // 3. 인증 세션 생성 및 저장
+    Instant now = clock.instant();
+    Instant sessionExpiresAt = now.plus(authSessionProperties.expiration());
+
+    AuthSession authSession =
+        new AuthSession(UUID.randomUUID(), user.userId(), now, sessionExpiresAt, null);
+
+    authSessionPersistencePort.save(authSession);
+
+    // 4. Refresh Token 생성 및 해싱, 저장
+    IssuedRefreshToken issuedRefreshToken = refreshTokenPort.issue();
+
+    RefreshToken refreshToken =
+        new RefreshToken(
+            UUID.randomUUID(), authSession.getId(), issuedRefreshToken.tokenHash(), now, null);
+
+    refreshTokenPersistencePort.save(refreshToken);
+
+    // 6. LoginResult 반환
+    return new LoginResult(accessToken, issuedRefreshToken.token(), sessionExpiresAt);
   }
 }

@@ -1,0 +1,18 @@
+package com.myshelf.auth.adapter.out.persistence;
+
+import com.myshelf.auth.application.port.out.AuthSessionPersistencePort;
+import com.myshelf.auth.domain.AuthSession;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+@Repository
+@RequiredArgsConstructor
+public class AuthSessionPersistenceAdapter implements AuthSessionPersistencePort {
+  private final AuthSessionJpaRepository authSessionJpaRepository;
+
+  @Override
+  public void save(AuthSession authSession) {
+    AuthSessionEntity authSessionEntity = AuthSessionEntity.from(authSession);
+    authSessionJpaRepository.save(authSessionEntity);
+  }
+}

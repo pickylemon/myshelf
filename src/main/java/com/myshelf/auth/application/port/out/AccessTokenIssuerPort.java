@@ -1,7 +1,8 @@
 package com.myshelf.auth.application.port.out;
 
+import com.myshelf.auth.application.model.IssuedAccessToken;
 import java.util.UUID;
 
 public interface AccessTokenIssuerPort {
-  String issue(UUID userId);
+  IssuedAccessToken issue(UUID userId);
 }
