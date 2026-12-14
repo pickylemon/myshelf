@@ -10,7 +10,7 @@ MyShelf의 인증 기능은 `auth` feature를 중심으로 구성한다.
 2. `auth`가 `user` feature를 통해 사용자를 조회한다.
 3. 입력한 비밀번호와 저장된 비밀번호를 비교한다.
 4. 인증에 성공하면 JWT Access Token을 발급한다.
-5. 발급된 Access Token을 HTTP 응답으로 반환한다.
+5. 인증 세션과 첫 Refresh Token의 해시를 저장한다. Access Token과 만료 시각은 응답 본문에, Refresh Token 원문은 HttpOnly 쿠키에 담는다.
 6. 이후 API 요청의 Bearer JWT를 Resource Server가 검증한다.
 7. 검증된 인증 정보를 현재 요청의 SecurityContext에 설정하고 접근 정책을 적용한다.
 
@@ -42,10 +42,14 @@ auth/
 │       │   ├── SpringSecurityAuthenticationAdapter
 │       │   └── UserDetailsServiceAdapter
 │       │
-│       └── token/
-│           ├── JwtAccessTokenAdapter
-│           ├── JwtConfig
-│           └── JwtProperties
+│       ├── token/
+│       │   ├── JwtAccessTokenAdapter
+│       │   ├── RefreshTokenAdapter
+│       │   ├── JwtConfig
+│       │   └── JwtProperties
+│       └── persistence/
+│           ├── AuthSessionPersistenceAdapter
+│           └── RefreshTokenPersistenceAdapter
 │
 ├── application/
 │   ├── port/
@@ -56,11 +60,22 @@ auth/
 │   │   └── out/
 │   │       ├── AuthenticationPort
 │   │       ├── AuthenticatedUser
-│   │       └── AccessTokenIssuerPort
+│   │       ├── AccessTokenIssuerPort
+│   │       ├── RefreshTokenPort
+│   │       ├── AuthSessionPersistencePort
+│   │       └── RefreshTokenPersistencePort
+│   ├── model/
+│   │   └── LoginResult
 │   │
 │   └── service/
 │       └── AuthService
 │
+├── config/
+│   ├── AuthSessionConfig
+│   └── AuthSessionProperties
+├── domain/
+│   ├── AuthSession
+│   └── RefreshToken
 ├── error/
 │   └── AuthErrorCode
 │
@@ -121,15 +136,11 @@ AuthService
         │       │
         │       └── PasswordEncoder (비밀번호 비교)
         │
-        └── AccessTokenIssuerPort
-                ↓
-             JwtAccessTokenAdapter
-                ↓
-             JwtEncoder
-                ↓
-             JWT Access Token
+        ├── AccessTokenIssuerPort → JwtAccessTokenAdapter → JwtEncoder
+        ├── AuthSessionPersistencePort → 인증 세션 저장
+        └── RefreshTokenPort로 발급 → RefreshTokenPersistencePort로 해시 저장
         ↓
-LoginResponse
+LoginResult → LoginResponse + Set-Cookie
         ↓
 200 OK
 ```
@@ -142,24 +153,14 @@ LoginResponse
 
 `AuthService`는 `LoginUseCase`의 구현체이다.
 
-주요 책임은 다음 두 단계로 제한한다.
+1. `AuthenticationPort`에 이메일과 비밀번호 인증을 위임한다.
+2. `AccessTokenIssuerPort`로 Access Token과 만료 시각을 얻는다.
+3. `Clock`과 `AuthSessionProperties.expiration()`으로 고정 만료 시각을 계산하고 인증 세션을 저장한다.
+4. `RefreshTokenPort`로 토큰을 발급하고, 세션 ID와 토큰 해시를 저장한다. `LoginResult`에는 Access Token 발급 결과, Refresh Token 원문, 세션 만료 시각을 담는다.
 
-```text
-1. 이메일/비밀번호로 인증 (조회 + 비교는 AuthenticationPort에 위임)
-2. Access Token 발급
-```
+`login()`의 트랜잭션에서 세션과 토큰 해시를 함께 저장한다. 저장 예외는 그대로 전파하며 트랜잭션이 실패하면 두 저장 모두 롤백된다.
 
-실제 코드는 다음과 같다.
-
-```java
-@Override
-public String login(LoginCommand loginCommand) {
-  AuthenticatedUser user =
-      authenticationPort.authenticate(loginCommand.email(), loginCommand.password());
-
-  return accessTokenIssuerPort.issue(user.userId());
-}
-```
+`RefreshTokenAdapter`는 난수로 원문을 만들고 SHA-256 해시를 계산한다. [Flyway V8](../../src/main/resources/db/migration/V8__create_auth_sessions.sql)은 `auth_sessions`와 `refresh_tokens`를 분리하고, 토큰 해시의 유일성과 세션당 미사용 토큰 최대 하나를 보장한다. `RefreshTokenPersistenceAdapter`는 도메인의 세션 ID를 JPA 엔티티 참조에 연결한다.
 
 `AuthService`는 다음 구현 세부사항을 알지 않는다.
 
@@ -341,16 +342,16 @@ JWT 요청 인증 실패는 MVC의 `LoginControllerAdvice`가 아닌 `ProblemDet
 
 Application 계층은 JWT 구현 자체에 직접 의존하지 않는다.
 
-`AuthService`는 다음 Port만 사용한다.
+`AuthService`는 JWT 발급을 다음 Port에 위임한다.
 
 ```java
 public interface AccessTokenIssuerPort {
 
-    String issue(UUID userId);
+    IssuedAccessToken issue(UUID userId);
 }
 ```
 
-구현체는 `JwtAccessTokenAdapter`이다.
+구현체인 `JwtAccessTokenAdapter`는 JWT 문자열과 발급된 JWT의 `exp`를 `IssuedAccessToken`으로 반환한다.
 
 ```text
 AuthService
@@ -388,10 +389,14 @@ JWT 관련 설정값은 외부 설정으로 관리한다.
 ```yaml
 jwt:
   secret: ${JWT_SECRET}
-  access-token-expiration: 30m
+  access-token-expiration: 15m
+
+auth:
+  session:
+    expiration: 7d
 ```
 
-`JwtProperties`가 해당 설정을 Java 객체로 바인딩한다.
+`JwtProperties`는 `jwt` 설정을 바인딩한다. `AuthSessionConfig`는 `AuthSessionProperties`를 설정 Bean으로 등록하고, `AuthService`는 이 Bean의 7일 설정을 세션 만료 계산에 사용한다.
 
 ```text
 application.yml
@@ -449,18 +454,15 @@ LoginCommand
     ↓
 LoginUseCase
     ↓
-String accessToken
+LoginResult
     ↓
-LoginResponse
+LoginResponse + Set-Cookie
 ```
 
 `LoginResponse`는 HTTP 응답 표현이므로 Web Adapter에 위치한다.
 
 ```java
-public record LoginResponse(
-        String accessToken
-) {
-}
+public record LoginResponse(String accessToken, Instant accessTokenExpiresAt) {}
 ```
 
 따라서 `LoginUseCase`가 `LoginResponse`를 직접 반환하지 않는다.
@@ -470,11 +472,13 @@ public record LoginResponse(
 ```java
 public interface LoginUseCase {
 
-    String login(LoginCommand command);
+    LoginResult login(LoginCommand command);
 }
 ```
 
 이 구조를 통해 Application 계층이 Web DTO에 의존하지 않도록 한다.
+
+`LoginController`는 HTTP 200 응답 본문에 Access Token과 만료 시각을 담는다. Refresh Token 원문은 `myshelf_refresh` 쿠키로 전달한다. 쿠키의 속성은 HttpOnly, Secure, SameSite=Lax, Path=`/api/auth`이며 Domain은 생략한다. `Max-Age`는 세션 만료 시각까지 남은 시간으로 계산한다.
 
 ---
 
@@ -498,7 +502,7 @@ POST /auth/login
 
 그 외 요청은 기본적으로 인증이 필요하도록 유지한다.
 
-`POST /users`도 회원가입을 위해 공개한다. `STATELESS`로 인증을 HTTP 세션에 저장하지 않으며, Authorization 헤더 기반 API이므로 CSRF를 비활성화한다.
+`POST /users`도 회원가입을 위해 공개한다. 보호 API는 Authorization 헤더의 Bearer JWT로 인증하며, SecurityFilterChain은 `STATELESS`를 사용한다. CSRF는 현재 비활성 상태다. 예정된 쿠키 기반 갱신·로그아웃 경로의 CSRF 방어는 [인증 세션 계획](../planning/feature-6-auth-session-management.md)에서 다룬다.
 
 `oauth2ResourceServer(...jwt(...).authenticationEntryPoint(...))`로 Decoder와 사용자 정의 EntryPoint를 연결한다. `permitAll()`은 인가 규칙이므로 인증 필터를 생략하지 않는다. 공개 API라도 Bearer JWT를 첨부하면 검증 대상이다.
 
@@ -514,20 +518,19 @@ POST /auth/login
 - BCrypt 비밀번호 비교
 - 인증 실패 처리
 - JWT Access Token 발급
-- Access Token HTTP 응답
+- Access Token과 만료 시각 응답
+- 로그인 시 7일 고정 만료 세션 생성, 첫 Refresh Token 해시 저장과 쿠키 발급
 - Bearer JWT 요청 인증 및 SecurityContext 설정
 - JWT 서명·만료 검증과 sub UUID 형식 검증
 - 필터 인증 실패의 ProblemDetail 응답
 ```
 
-다음 기능은 현재 인증 기능 범위에 포함하지 않는다.
+갱신과 로그아웃의 구현 범위는 [인증 세션 계획](../planning/feature-6-auth-session-management.md)을 따른다. 현재 후속 작업은 다음과 같다.
 
 ```text
-- Refresh Token
-- Redis 기반 Token 관리
-- 로그아웃 Token blacklist
+- Refresh Token 검증, 교체와 재사용 처리
 - Access Token 재발급
-- 별도 Authorization Server
+- 로그아웃 시 해당 세션 폐기와 쿠키 삭제
 ```
 
 JWT를 이용한 요청 인증은 Access Token 발급과 별도의 관심사로 본다.
@@ -586,6 +589,6 @@ JWT 인증 자체는 `JwtRequestAuthenticationIntegrationTest`의 테스트 전�
 
 9. Secret과 만료시간은 코드가 아닌 외부 설정으로 관리한다.
 
-10. 현재 요구사항에 필요하지 않은 Refresh Token,
-    Redis 등의 기능은 선행 구현하지 않는다.
+10. Refresh Token 원문은 응답 쿠키로 전달하고 DB에는 해시를 저장한다.
+    세션 만료 시각은 최초 로그인 때 결정한다.
 ```
