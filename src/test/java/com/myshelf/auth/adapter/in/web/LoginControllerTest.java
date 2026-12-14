@@ -78,7 +78,7 @@ class LoginControllerTest {
                     .contains(
                         "myshelf_refresh=issued-refresh-token",
                         "HttpOnly",
-                        "Path=/api/auth",
+                        "Path=/auth",
                         "Max-Age=604800",
                         "SameSite=Lax",
                         "Secure"));

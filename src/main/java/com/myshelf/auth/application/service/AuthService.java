@@ -5,6 +5,7 @@ import com.myshelf.auth.application.model.IssuedRefreshToken;
 import com.myshelf.auth.application.model.LoginResult;
 import com.myshelf.auth.application.port.in.LoginCommand;
 import com.myshelf.auth.application.port.in.LoginUseCase;
+import com.myshelf.auth.application.port.in.LogoutUseCase;
 import com.myshelf.auth.application.port.out.AccessTokenIssuerPort;
 import com.myshelf.auth.application.port.out.AuthSessionPersistencePort;
 import com.myshelf.auth.application.port.out.AuthenticatedUser;
@@ -23,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class AuthService implements LoginUseCase {
+public class AuthService implements LoginUseCase, LogoutUseCase {
   private final AuthenticationPort authenticationPort;
   private final AccessTokenIssuerPort accessTokenIssuerPort;
   private final RefreshTokenPort refreshTokenPort;
@@ -63,4 +64,7 @@ public class AuthService implements LoginUseCase {
     // 6. LoginResult 반환
     return new LoginResult(accessToken, issuedRefreshToken.token(), sessionExpiresAt);
   }
+
+  @Override
+  public void logout(String refreshToken) {}
 }

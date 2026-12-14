@@ -32,7 +32,7 @@ public class LoginController {
             .httpOnly(true)
             .secure(true)
             .sameSite("Lax")
-            .path("/api/auth")
+            .path("/auth")
             .maxAge(Duration.between(clock.instant(), loginResult.sessionExpiresAt()))
             .build();
 
