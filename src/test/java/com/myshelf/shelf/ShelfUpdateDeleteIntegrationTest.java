@@ -189,7 +189,7 @@ class ShelfUpdateDeleteIntegrationTest {
   }
 
   private String bearerToken(UUID userId) {
-    return "Bearer " + accessTokenIssuerPort.issue(userId);
+    return "Bearer " + accessTokenIssuerPort.issue(userId).accessToken();
   }
 
   private Shelf createShelf(UUID userId, String name, String description) {

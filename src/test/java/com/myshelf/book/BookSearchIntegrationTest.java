@@ -215,7 +215,7 @@ class BookSearchIntegrationTest {
   }
 
   private String bearerToken(UUID userId) {
-    return "Bearer " + accessTokenIssuerPort.issue(userId);
+    return "Bearer " + accessTokenIssuerPort.issue(userId).accessToken();
   }
 
   private UUID createUser() {

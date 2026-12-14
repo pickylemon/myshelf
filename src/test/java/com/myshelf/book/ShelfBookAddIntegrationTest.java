@@ -115,7 +115,9 @@ class ShelfBookAddIntegrationTest {
             () ->
                 mockMvc.perform(
                     post("/shelves/{shelfId}/books", targetShelf)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(userId))
+                        .header(
+                            HttpHeaders.AUTHORIZATION,
+                            "Bearer " + tokenIssuer.issue(userId).accessToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("books", books)))))
         .hasCauseInstanceOf(DataIntegrityViolationException.class);
@@ -269,7 +271,8 @@ class ShelfBookAddIntegrationTest {
     mockMvc
         .perform(
             post("/shelves/{shelfId}/books", shelfId)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(userId))
+                .header(
+                    HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(userId).accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(
@@ -293,7 +296,9 @@ class ShelfBookAddIntegrationTest {
         mockMvc
             .perform(
                 post("/shelves/{shelfId}/books", shelfId)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(userId))
+                    .header(
+                        HttpHeaders.AUTHORIZATION,
+                        "Bearer " + tokenIssuer.issue(userId).accessToken())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(Map.of("books", books))))
             .andExpect(status().isOk())

@@ -204,7 +204,8 @@ class ShelfBookManagementIntegrationTest {
     mockMvc
         .perform(
             delete("/shelf-books")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(user))
+                .header(
+                    HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(user).accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(
@@ -255,7 +256,9 @@ class ShelfBookManagementIntegrationTest {
     mockMvc
         .perform(
             request
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(requester))
+                .header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer " + tokenIssuer.issue(requester).accessToken())
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value(code));
@@ -282,7 +285,8 @@ class ShelfBookManagementIntegrationTest {
     mockMvc
         .perform(
             get("/shelves/{id}/books", shelf)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(user)))
+                .header(
+                    HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(user).accessToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(1))
         .andExpect(jsonPath("$[0].shelfBookId").value(link.toString()))
@@ -305,7 +309,8 @@ class ShelfBookManagementIntegrationTest {
     mockMvc
         .perform(
             get("/shelves/{id}/books", insertShelf(user))
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(user)))
+                .header(
+                    HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(user).accessToken()))
         .andExpect(status().isOk())
         .andExpect(content().json("[]"));
   }
@@ -337,7 +342,7 @@ class ShelfBookManagementIntegrationTest {
 
   private void perform(UUID userId, MockHttpServletRequestBuilder request, String body)
       throws Exception {
-    request.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(userId));
+    request.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(userId).accessToken());
     if (body != null) request.contentType(MediaType.APPLICATION_JSON).content(body);
     mockMvc.perform(request).andExpect(status().isNoContent()).andExpect(content().string(""));
   }
