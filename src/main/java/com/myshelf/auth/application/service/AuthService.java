@@ -66,5 +66,14 @@ public class AuthService implements LoginUseCase, LogoutUseCase {
   }
 
   @Override
-  public void logout(String refreshToken) {}
+  @Transactional
+  public void logout(String refreshToken) {
+    // 1. refreshToken으로 해싱
+    String hashed = refreshTokenPort.hash(refreshToken);
+    // 2. tokenHash로 authSession 찾기
+    AuthSession foundSession = refreshTokenPersistencePort.findByTokenHash(hashed);
+    // 3. 세션을 폐기하고 DB에 최초 폐기 시각을 기록한다.
+    foundSession.revoke(clock.instant());
+    authSessionPersistencePort.updateRevokedAt(foundSession);
+  }
 }

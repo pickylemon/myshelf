@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 // TODO user 패키지의 controllerAdvice와 중복 제거 가능?
 @RestControllerAdvice
-public class LoginControllerAdvice {
+public class AuthControllerAdvice {
   @ExceptionHandler(AuthException.class)
   public ResponseEntity<ProblemDetail> handleAuthException(AuthException e) {
     AuthErrorCode errorCode = e.getErrorCode();

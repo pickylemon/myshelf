@@ -15,4 +15,10 @@ public class AuthSession {
   private final Instant createdAt;
   private final Instant expiresAt;
   private Instant revokedAt; // null이면 명시적으로 폐기하지 않은 상태
+
+  public void revoke(Instant instant) {
+    if (this.revokedAt == null) {
+      this.revokedAt = instant;
+    }
+  }
 }

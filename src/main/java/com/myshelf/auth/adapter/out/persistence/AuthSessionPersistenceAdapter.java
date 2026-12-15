@@ -15,4 +15,9 @@ public class AuthSessionPersistenceAdapter implements AuthSessionPersistencePort
     AuthSessionEntity authSessionEntity = AuthSessionEntity.from(authSession);
     authSessionJpaRepository.save(authSessionEntity);
   }
+
+  @Override
+  public void updateRevokedAt(AuthSession authSession) {
+    authSessionJpaRepository.revokeIfActive(authSession.getId(), authSession.getRevokedAt());
+  }
 }

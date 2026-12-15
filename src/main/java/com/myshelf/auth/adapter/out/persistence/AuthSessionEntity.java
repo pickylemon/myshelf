@@ -40,4 +40,13 @@ public class AuthSessionEntity {
         session.getExpiresAt(),
         session.getRevokedAt());
   }
+
+  public static AuthSession toDomain(AuthSessionEntity authSession) {
+    return new AuthSession(
+        authSession.getId(),
+        authSession.getUserId(),
+        authSession.getCreatedAt(),
+        authSession.getExpiresAt(),
+        authSession.getRevokedAt());
+  }
 }
