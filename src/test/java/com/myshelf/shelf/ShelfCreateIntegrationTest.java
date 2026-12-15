@@ -35,6 +35,8 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 class ShelfCreateIntegrationTest {
 
+  private static final String SHELVES_URL = "/api/shelves";
+
   @Autowired MockMvc mockMvc;
   @Autowired ObjectMapper objectMapper;
   @Autowired AccessTokenIssuerPort accessTokenIssuerPort;
@@ -82,7 +84,7 @@ class ShelfCreateIntegrationTest {
 
     mockMvc
         .perform(
-            post("/shelves")
+            post(SHELVES_URL)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -142,7 +144,7 @@ class ShelfCreateIntegrationTest {
 
     mockMvc
         .perform(
-            post("/shelves")
+            post(SHELVES_URL)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateRequestBody("내 서재", "설명"))))
@@ -164,7 +166,7 @@ class ShelfCreateIntegrationTest {
     String response =
         mockMvc
             .perform(
-                post("/shelves")
+                post(SHELVES_URL)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(

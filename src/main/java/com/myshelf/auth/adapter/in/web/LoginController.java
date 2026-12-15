@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/auth")
+@RequestMapping("/api/auth")
 public class LoginController {
   private final LoginUseCase loginUseCase;
   private final Clock clock;
@@ -32,7 +32,7 @@ public class LoginController {
             .httpOnly(true)
             .secure(true)
             .sameSite("Lax")
-            .path("/auth")
+            .path("/api/auth")
             .maxAge(Duration.between(clock.instant(), loginResult.sessionExpiresAt()))
             .build();
 

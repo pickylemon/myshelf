@@ -50,6 +50,8 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles({"test", "redis"})
 class BookSearchIntegrationTest {
 
+  private static final String BOOK_SEARCH_PAGE_URL = "/api/books/search/{searchId}";
+
   @Autowired MockMvc mockMvc;
   @Autowired ObjectMapper objectMapper;
   @Autowired AccessTokenIssuerPort accessTokenIssuerPort;
@@ -105,7 +107,7 @@ class BookSearchIntegrationTest {
                 Map.of(),
                 List.of(externalBooks.get(0), externalBooks.get(45), externalBooks.get(46))));
 
-    JsonNode first = readResponse(get("/books/search").param("keyword", "자바"), userId);
+    JsonNode first = readResponse(get("/api/books/search").param("keyword", "자바"), userId);
     UUID searchId = UUID.fromString(first.get("searchId").asString());
     searchIds.add(searchId);
 
@@ -131,7 +133,7 @@ class BookSearchIntegrationTest {
               assertThat(saved.nextPageByField()).containsExactlyEntriesOf(nextPages);
             });
 
-    JsonNode second = readResponse(get("/books/search/{searchId}", searchId), userId);
+    JsonNode second = readResponse(get(BOOK_SEARCH_PAGE_URL, searchId), userId);
 
     assertThat(responseIsbns(second))
         .containsExactlyElementsOf(
@@ -146,7 +148,7 @@ class BookSearchIntegrationTest {
                 assertThat(saved.pendingBooks())
                     .containsExactlyElementsOf(externalBooks.subList(40, 45)));
 
-    JsonNode last = readResponse(get("/books/search/{searchId}", searchId), userId);
+    JsonNode last = readResponse(get(BOOK_SEARCH_PAGE_URL, searchId), userId);
 
     assertThat(responseIsbns(last))
         .containsExactlyElementsOf(
@@ -159,7 +161,7 @@ class BookSearchIntegrationTest {
 
     mockMvc
         .perform(
-            get("/books/search/{searchId}", searchId)
+            get(BOOK_SEARCH_PAGE_URL, searchId)
                 .header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("SEARCH_SESSION_NOT_FOUND"));
@@ -180,7 +182,7 @@ class BookSearchIntegrationTest {
 
     mockMvc
         .perform(
-            get("/books/search/{searchId}", searchId)
+            get(BOOK_SEARCH_PAGE_URL, searchId)
                 .header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))

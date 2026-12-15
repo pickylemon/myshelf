@@ -12,14 +12,16 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
+@RequestMapping("/api/user-books")
 public class UserBookController {
   private final UserBookUpdateReadingStatusUseCase userBookUpdateReadingStatusUseCase;
 
-  @PatchMapping("/user-books/{userBookId}")
+  @PatchMapping("/{userBookId}")
   public ResponseEntity<Void> updateReadingStatus(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID userBookId,

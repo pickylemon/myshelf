@@ -42,6 +42,11 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class ShelfBookManagementIntegrationTest {
+
+  private static final String SHELF_BOOKS_URL = "/api/shelves/{shelfId}/books";
+  private static final String SHELF_BOOK_LINKS_URL = "/api/shelf-books";
+  private static final String SHELF_BOOK_URL = "/api/shelf-books/{id}";
+  private static final String USER_BOOK_URL = "/api/user-books/{id}";
   @Autowired MockMvc mockMvc;
   @Autowired ObjectMapper objectMapper;
   @Autowired AccessTokenIssuerPort tokenIssuer;
@@ -62,7 +67,7 @@ class ShelfBookManagementIntegrationTest {
 
     perform(
         user,
-        delete("/shelf-books"),
+        delete(SHELF_BOOK_LINKS_URL),
         objectMapper.writeValueAsString(Map.of("shelfBookIds", List.of(link))));
 
     assertThat(
@@ -106,9 +111,7 @@ class ShelfBookManagementIntegrationTest {
     Map<String, Object> bookBefore = bookRow(book);
 
     perform(
-        user,
-        patch("/shelf-books/{id}", target),
-        objectMapper.writeValueAsString(new MemoBody(memo)));
+        user, patch(SHELF_BOOK_URL, target), objectMapper.writeValueAsString(new MemoBody(memo)));
 
     Map<String, Object> stored = linkRow(target);
     assertThat(stored.get("memo")).isEqualTo(memo);
@@ -140,7 +143,7 @@ class ShelfBookManagementIntegrationTest {
 
     perform(
         user,
-        patch("/user-books/{id}", book),
+        patch(USER_BOOK_URL, book),
         objectMapper.writeValueAsString(Map.of("readingStatus", status)));
 
     Map<String, Object> after = bookRow(book);
@@ -175,7 +178,7 @@ class ShelfBookManagementIntegrationTest {
 
     perform(
         user,
-        delete("/shelf-books"),
+        delete(SHELF_BOOK_LINKS_URL),
         objectMapper.writeValueAsString(Map.of("shelfBookIds", List.of(first, second))));
 
     assertThat(
@@ -203,7 +206,7 @@ class ShelfBookManagementIntegrationTest {
 
     mockMvc
         .perform(
-            delete("/shelf-books")
+            delete(SHELF_BOOK_LINKS_URL)
                 .header(
                     HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(user).accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -240,12 +243,11 @@ class ShelfBookManagementIntegrationTest {
             : UUID.randomUUID();
     MockHttpServletRequestBuilder request =
         switch (operation) {
-          case "list" -> get("/shelves/{id}/books", target);
-          case "memo" -> patch("/shelf-books/{id}", target).content("{\"memo\":\"변경\"}");
-          case "status" ->
-              patch("/user-books/{id}", target).content("{\"readingStatus\":\"READ\"}");
+          case "list" -> get(SHELF_BOOKS_URL, target);
+          case "memo" -> patch(SHELF_BOOK_URL, target).content("{\"memo\":\"변경\"}");
+          case "status" -> patch(USER_BOOK_URL, target).content("{\"readingStatus\":\"READ\"}");
           default ->
-              delete("/shelf-books")
+              delete(SHELF_BOOK_LINKS_URL)
                   .content(
                       objectMapper.writeValueAsString(Map.of("shelfBookIds", List.of(target))));
         };
@@ -284,7 +286,7 @@ class ShelfBookManagementIntegrationTest {
 
     mockMvc
         .perform(
-            get("/shelves/{id}/books", shelf)
+            get(SHELF_BOOKS_URL, shelf)
                 .header(
                     HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(user).accessToken()))
         .andExpect(status().isOk())
@@ -308,7 +310,7 @@ class ShelfBookManagementIntegrationTest {
     UUID user = createUser();
     mockMvc
         .perform(
-            get("/shelves/{id}/books", insertShelf(user))
+            get(SHELF_BOOKS_URL, insertShelf(user))
                 .header(
                     HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(user).accessToken()))
         .andExpect(status().isOk())
@@ -326,7 +328,7 @@ class ShelfBookManagementIntegrationTest {
     Map<String, Object> bookBefore = bookRow(book);
     Map<String, Object> linkBefore = linkRow(remaining);
 
-    perform(user, delete("/shelves/{id}", shelf), null);
+    perform(user, delete("/api/shelves/{shelfId}", shelf), null);
 
     assertThat(
             jdbcTemplate.queryForObject(

@@ -32,6 +32,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(UserBookController.class)
 @Import({SecurityConfig.class, ProblemDetailAuthenticationEntryPoint.class})
 class UserBookControllerTest {
+
+  private static final String USER_BOOK_URL = "/api/user-books/{id}";
   @Autowired MockMvc mockMvc;
   @MockitoBean UserBookUpdateReadingStatusUseCase useCase;
   @MockitoBean JwtDecoder jwtDecoder;
@@ -44,7 +46,7 @@ class UserBookControllerTest {
     UUID bookId = UUID.randomUUID();
     mockMvc
         .perform(
-            patch("/user-books/{id}", bookId)
+            patch(USER_BOOK_URL, bookId)
                 .with(jwt().jwt(token -> token.subject(userId.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"readingStatus\":\"" + readingStatus.name() + "\"}"))
@@ -61,7 +63,7 @@ class UserBookControllerTest {
   void 잘못된_독서_상태_요청은_400이다(String body) throws Exception {
     mockMvc
         .perform(
-            patch("/user-books/{id}", UUID.randomUUID())
+            patch(USER_BOOK_URL, UUID.randomUUID())
                 .with(jwt())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
@@ -74,7 +76,7 @@ class UserBookControllerTest {
   void 토큰이_없으면_401이다() throws Exception {
     mockMvc
         .perform(
-            patch("/user-books/{id}", UUID.randomUUID())
+            patch(USER_BOOK_URL, UUID.randomUUID())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"readingStatus\":\"READ\"}"))
         .andExpect(status().isUnauthorized())
@@ -92,7 +94,7 @@ class UserBookControllerTest {
         .update(new UserBookUpdateReadingStatusCommand(userId, bookId, ReadingStatus.READ));
     mockMvc
         .perform(
-            patch("/user-books/{id}", bookId)
+            patch(USER_BOOK_URL, bookId)
                 .with(jwt().jwt(token -> token.subject(userId.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"readingStatus\":\"READ\"}"))
@@ -106,7 +108,7 @@ class UserBookControllerTest {
   void 도서_ID가_UUID가_아니면_400이다() throws Exception {
     mockMvc
         .perform(
-            patch("/user-books/not-a-uuid")
+            patch("/api/user-books/not-a-uuid")
                 .with(jwt())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"readingStatus\":\"READ\"}"))

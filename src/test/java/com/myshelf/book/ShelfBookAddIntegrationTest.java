@@ -45,6 +45,8 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 @ActiveProfiles({"test", "redis"})
 class ShelfBookAddIntegrationTest {
+
+  private static final String SHELF_BOOKS_URL = "/api/shelves/{shelfId}/books";
   @Autowired MockMvc mockMvc;
   @Autowired ObjectMapper objectMapper;
   @Autowired AccessTokenIssuerPort tokenIssuer;
@@ -114,7 +116,7 @@ class ShelfBookAddIntegrationTest {
     assertThatThrownBy(
             () ->
                 mockMvc.perform(
-                    post("/shelves/{shelfId}/books", targetShelf)
+                    post(SHELF_BOOKS_URL, targetShelf)
                         .header(
                             HttpHeaders.AUTHORIZATION,
                             "Bearer " + tokenIssuer.issue(userId).accessToken())
@@ -270,7 +272,7 @@ class ShelfBookAddIntegrationTest {
 
     mockMvc
         .perform(
-            post("/shelves/{shelfId}/books", shelfId)
+            post(SHELF_BOOKS_URL, shelfId)
                 .header(
                     HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuer.issue(userId).accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -295,7 +297,7 @@ class ShelfBookAddIntegrationTest {
     String response =
         mockMvc
             .perform(
-                post("/shelves/{shelfId}/books", shelfId)
+                post(SHELF_BOOKS_URL, shelfId)
                     .header(
                         HttpHeaders.AUTHORIZATION,
                         "Bearer " + tokenIssuer.issue(userId).accessToken())

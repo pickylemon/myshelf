@@ -40,6 +40,8 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 class ShelfUpdateDeleteIntegrationTest {
 
+  private static final String SHELF_URL = "/api/shelves/{shelfId}";
+
   @Autowired MockMvc mockMvc;
   @Autowired ObjectMapper objectMapper;
   @Autowired AccessTokenIssuerPort accessTokenIssuerPort;
@@ -71,7 +73,7 @@ class ShelfUpdateDeleteIntegrationTest {
     String response =
         mockMvc
             .perform(
-                put("/shelves/{shelfId}", shelf.id())
+                put(SHELF_URL, shelf.id())
                     .header(HttpHeaders.AUTHORIZATION, bearerToken(userId))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(new UpdateRequestBody(name, "새 설명"))))
@@ -114,7 +116,7 @@ class ShelfUpdateDeleteIntegrationTest {
     // when, then
     mockMvc
         .perform(
-            put("/shelves/{shelfId}", target.id())
+            put(SHELF_URL, target.id())
                 .header(HttpHeaders.AUTHORIZATION, bearerToken(userId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -141,7 +143,7 @@ class ShelfUpdateDeleteIntegrationTest {
         jdbcTemplate.queryForList(
             "select * from shelves where user_id in (?, ?)", requesterId, ownerId);
     MockHttpServletRequestBuilder builder =
-        request(HttpMethod.valueOf(method), "/shelves/{shelfId}", target.id())
+        request(HttpMethod.valueOf(method), SHELF_URL, target.id())
             .header(HttpHeaders.AUTHORIZATION, bearerToken(requesterId));
     if (method.equals("PUT")) {
       builder
@@ -175,8 +177,7 @@ class ShelfUpdateDeleteIntegrationTest {
     // when, then
     mockMvc
         .perform(
-            delete("/shelves/{shelfId}", target.id())
-                .header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
+            delete(SHELF_URL, target.id()).header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
         .andExpect(status().isNoContent())
         .andExpect(content().string(""));
 

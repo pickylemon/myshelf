@@ -29,7 +29,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/shelves")
+@RequestMapping("/api/shelves")
 @RequiredArgsConstructor
 @SecurityRequirement(name = "bearerAuth")
 @ApiResponse(

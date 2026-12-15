@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/auth")
+@RequestMapping("/api/auth")
 public class LogoutController {
   private final LogoutUseCase logoutUseCase;
 
@@ -28,7 +28,7 @@ public class LogoutController {
             .httpOnly(true)
             .secure(true)
             .sameSite("Lax")
-            .path("/auth")
+            .path("/api/auth")
             .maxAge(0)
             .build();
 

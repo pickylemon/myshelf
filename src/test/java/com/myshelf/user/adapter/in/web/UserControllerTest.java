@@ -38,6 +38,8 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc(addFilters = false)
 class UserControllerTest {
 
+  private static final String USERS_URL = "/api/users";
+
   @Autowired MockMvc mockMvc;
 
   @Autowired ObjectMapper objectMapper;
@@ -52,7 +54,7 @@ class UserControllerTest {
 
     mockMvc
         .perform(
-            post("/users")
+            post(USERS_URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(
@@ -70,7 +72,7 @@ class UserControllerTest {
       throws Exception {
     mockMvc
         .perform(
-            post("/users")
+            post(USERS_URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new SignUpRequestBody(email, password))))
         .andExpect(status().isBadRequest());
@@ -86,7 +88,7 @@ class UserControllerTest {
 
     mockMvc
         .perform(
-            post("/users")
+            post(USERS_URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(

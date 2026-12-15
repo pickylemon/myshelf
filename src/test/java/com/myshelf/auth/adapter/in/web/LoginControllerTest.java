@@ -39,6 +39,8 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc(addFilters = false)
 class LoginControllerTest {
 
+  private static final String LOGIN_URL = "/api/auth/login";
+
   @Autowired MockMvc mockMvc;
 
   @Autowired ObjectMapper objectMapper;
@@ -63,7 +65,7 @@ class LoginControllerTest {
 
     mockMvc
         .perform(
-            post("/auth/login")
+            post(LOGIN_URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(
@@ -92,7 +94,7 @@ class LoginControllerTest {
       throws Exception {
     mockMvc
         .perform(
-            post("/auth/login")
+            post(LOGIN_URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new LoginRequestBody(email, password))))
         .andExpect(status().isBadRequest());
@@ -106,7 +108,7 @@ class LoginControllerTest {
 
     mockMvc
         .perform(
-            post("/auth/login")
+            post(LOGIN_URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(

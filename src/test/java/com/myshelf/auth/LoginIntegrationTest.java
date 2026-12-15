@@ -24,6 +24,8 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 class LoginIntegrationTest {
 
+  private static final String LOGIN_URL = "/api/auth/login";
+
   @Autowired MockMvc mockMvc;
 
   @Autowired ObjectMapper objectMapper;
@@ -45,7 +47,7 @@ class LoginIntegrationTest {
 
     mockMvc
         .perform(
-            post("/auth/login")
+            post(LOGIN_URL)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new LoginRequestBody(email, "Abcdefg1!"))))
         .andExpect(status().isOk())
@@ -64,7 +66,7 @@ class LoginIntegrationTest {
     String nonExistentEmailResponse =
         mockMvc
             .perform(
-                post("/auth/login")
+                post(LOGIN_URL)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         objectMapper.writeValueAsString(
@@ -78,7 +80,7 @@ class LoginIntegrationTest {
     String wrongPasswordResponse =
         mockMvc
             .perform(
-                post("/auth/login")
+                post(LOGIN_URL)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         objectMapper.writeValueAsString(

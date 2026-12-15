@@ -44,6 +44,8 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 public class JwtRequestAuthenticationIntegrationTest {
 
+  private static final String LOGIN_URL = "/api/auth/login";
+
   private static final String PROTECTED_PATH = "/test-only/principal";
 
   @Autowired MockMvc mockMvc;
@@ -112,7 +114,7 @@ public class JwtRequestAuthenticationIntegrationTest {
     String responseBody =
         mockMvc
             .perform(
-                post("/auth/login")
+                post(LOGIN_URL)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         objectMapper.writeValueAsString(new LoginRequestBody(email, password))))
@@ -131,7 +133,7 @@ public class JwtRequestAuthenticationIntegrationTest {
   void loginWithInvalidBearerTokenReturnsUnauthorized() throws Exception {
     mockMvc
         .perform(
-            post("/auth/login")
+            post(LOGIN_URL)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer Invalid.jwt.token")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(

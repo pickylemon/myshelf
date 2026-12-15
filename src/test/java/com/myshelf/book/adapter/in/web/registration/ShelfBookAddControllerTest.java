@@ -37,6 +37,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(ShelfBookAddController.class)
 @Import({SecurityConfig.class, ProblemDetailAuthenticationEntryPoint.class})
 class ShelfBookAddControllerTest {
+
+  private static final String SHELF_BOOKS_URL = "/api/shelves/{shelfId}/books";
   @Autowired MockMvc mockMvc;
   @MockitoBean ShelfBookAddUseCase useCase;
   @MockitoBean JwtDecoder jwtDecoder;
@@ -47,7 +49,7 @@ class ShelfBookAddControllerTest {
   void 요청_목록의_중복_ISBN은_400으로_거부한다() throws Exception {
     mockMvc
         .perform(
-            post("/shelves/{id}/books", UUID.randomUUID())
+            post(SHELF_BOOKS_URL, UUID.randomUUID())
                 .with(jwt())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -71,7 +73,7 @@ class ShelfBookAddControllerTest {
 
     mockMvc
         .perform(
-            post("/shelves/{shelfId}/books", shelfId)
+            post(SHELF_BOOKS_URL, shelfId)
                 .with(jwt().jwt(token -> token.subject(userId.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -104,7 +106,7 @@ class ShelfBookAddControllerTest {
   void 잘못된_요청은_UseCase_호출_전에_400으로_거부한다(String body) throws Exception {
     mockMvc
         .perform(
-            post("/shelves/{shelfId}/books", UUID.randomUUID())
+            post(SHELF_BOOKS_URL, UUID.randomUUID())
                 .with(jwt().jwt(token -> token.subject(UUID.randomUUID().toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
@@ -130,7 +132,7 @@ class ShelfBookAddControllerTest {
   void 인증되지_않은_등록은_401로_거부한다() throws Exception {
     mockMvc
         .perform(
-            post("/shelves/{shelfId}/books", UUID.randomUUID())
+            post(SHELF_BOOKS_URL, UUID.randomUUID())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validBody()))
         .andExpect(status().isUnauthorized())
@@ -143,7 +145,7 @@ class ShelfBookAddControllerTest {
   void 서재_ID가_UUID가_아니면_400으로_거부한다() throws Exception {
     mockMvc
         .perform(
-            post("/shelves/not-a-uuid/books")
+            post("/api/shelves/not-a-uuid/books")
                 .with(jwt().jwt(token -> token.subject(UUID.randomUUID().toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validBody()))
@@ -158,7 +160,7 @@ class ShelfBookAddControllerTest {
 
     mockMvc
         .perform(
-            post("/shelves/{shelfId}/books", UUID.randomUUID())
+            post(SHELF_BOOKS_URL, UUID.randomUUID())
                 .with(jwt().jwt(token -> token.subject(UUID.randomUUID().toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validBody()))
@@ -173,7 +175,7 @@ class ShelfBookAddControllerTest {
 
     mockMvc
         .perform(
-            post("/shelves/{shelfId}/books", UUID.randomUUID())
+            post(SHELF_BOOKS_URL, UUID.randomUUID())
                 .with(jwt().jwt(token -> token.subject(UUID.randomUUID().toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validBody()))

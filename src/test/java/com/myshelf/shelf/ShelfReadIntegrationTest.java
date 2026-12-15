@@ -37,6 +37,9 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 class ShelfReadIntegrationTest {
 
+  private static final String SHELVES_URL = "/api/shelves";
+  private static final String SHELF_URL = "/api/shelves/{shelfId}";
+
   @Autowired MockMvc mockMvc;
   @Autowired ObjectMapper objectMapper;
   @Autowired AccessTokenIssuerPort accessTokenIssuerPort;
@@ -64,7 +67,7 @@ class ShelfReadIntegrationTest {
     createShelf(otherUserId, "같은 이름", "다른 사용자의 설명");
 
     mockMvc
-        .perform(get("/shelves").header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
+        .perform(get(SHELVES_URL).header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.length()").value(2))
@@ -81,7 +84,7 @@ class ShelfReadIntegrationTest {
     createShelf(createUser(), "타인의 서재", null);
 
     mockMvc
-        .perform(get("/shelves").header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
+        .perform(get(SHELVES_URL).header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
         .andExpect(content().json("[]"));
@@ -100,8 +103,7 @@ class ShelfReadIntegrationTest {
     String response =
         mockMvc
             .perform(
-                get("/shelves/{shelfId}", shelf.id())
-                    .header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
+                get(SHELF_URL, shelf.id()).header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
             .andExpect(status().isOk())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
             .andExpect(jsonPath("$.id").value(shelf.id().toString()))
@@ -128,9 +130,7 @@ class ShelfReadIntegrationTest {
         ownedByOtherUser ? createShelf(createUser(), "타인의 서재", "비공개 설명").id() : UUID.randomUUID();
 
     mockMvc
-        .perform(
-            get("/shelves/{shelfId}", shelfId)
-                .header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
+        .perform(get(SHELF_URL, shelfId).header(HttpHeaders.AUTHORIZATION, bearerToken(userId)))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.status").value(404))
@@ -141,7 +141,7 @@ class ShelfReadIntegrationTest {
 
   /** 목록과 단건 모두 인증되지 않은 요청을 401·Bearer 헤더·인증 오류 코드로 거부한다. */
   @ParameterizedTest
-  @ValueSource(strings = {"/shelves", "/shelves/00000000-0000-0000-0000-000000000001"})
+  @ValueSource(strings = {SHELVES_URL, "/api/shelves/00000000-0000-0000-0000-000000000001"})
   void readWithoutTokenReturnsUnauthorized(String path) throws Exception {
     mockMvc
         .perform(get(path))
