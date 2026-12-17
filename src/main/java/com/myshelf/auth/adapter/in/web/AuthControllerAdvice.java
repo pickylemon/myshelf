@@ -18,7 +18,7 @@ public class AuthControllerAdvice {
 
     HttpStatus httpStatus =
         switch (errorCode) {
-          case INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;
+          case INVALID_CREDENTIALS, REFRESH_AUTHENTICATION_FAILED -> HttpStatus.UNAUTHORIZED;
         };
 
     ProblemDetail problemDetail =

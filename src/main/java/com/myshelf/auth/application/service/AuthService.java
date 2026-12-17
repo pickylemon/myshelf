@@ -3,9 +3,11 @@ package com.myshelf.auth.application.service;
 import com.myshelf.auth.application.model.IssuedAccessToken;
 import com.myshelf.auth.application.model.IssuedRefreshToken;
 import com.myshelf.auth.application.model.LoginResult;
+import com.myshelf.auth.application.model.RefreshResult;
 import com.myshelf.auth.application.port.in.LoginCommand;
 import com.myshelf.auth.application.port.in.LoginUseCase;
 import com.myshelf.auth.application.port.in.LogoutUseCase;
+import com.myshelf.auth.application.port.in.RefreshUseCase;
 import com.myshelf.auth.application.port.out.AccessTokenIssuerPort;
 import com.myshelf.auth.application.port.out.AuthSessionPersistencePort;
 import com.myshelf.auth.application.port.out.AuthenticatedUser;
@@ -25,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class AuthService implements LoginUseCase, LogoutUseCase {
+public class AuthService implements LoginUseCase, LogoutUseCase, RefreshUseCase {
   private final AuthenticationPort authenticationPort;
   private final AccessTokenIssuerPort accessTokenIssuerPort;
   private final RefreshTokenPort refreshTokenPort;
@@ -79,5 +81,18 @@ public class AuthService implements LoginUseCase, LogoutUseCase {
     AuthSession authSession = foundSession.get();
     authSession.revoke(clock.instant());
     authSessionPersistencePort.updateRevokedAt(authSession);
+  }
+
+  @Override
+  @Transactional
+  public RefreshResult refresh(String refreshToken) {
+    // 1. refreshToken hash
+    String hashed = refreshTokenPort.hash(refreshToken);
+    // 2. authSession 찾기
+    Optional<AuthSession> foundSession = refreshTokenPersistencePort.findByTokenHash(hashed);
+
+    // TODO 토큰과 세션을 함께 조회하고 토큰 사용 여부와 세션 만료·폐기 여부를 검증한다.
+    // TODO 기존 토큰 사용 처리와 새 토큰 발급을 한 트랜잭션으로 구현한다.
+    throw new UnsupportedOperationException("Refresh token rotation is not implemented yet");
   }
 }
