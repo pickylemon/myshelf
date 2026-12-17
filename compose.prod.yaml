@@ -4,3 +4,4 @@ services:
     pull_policy: always
     environment:
       SPRING_PROFILES_ACTIVE: prod, redis
+      AUTH_BROWSER_ALLOWED_ORIGIN: ${AUTH_BROWSER_ALLOWED_ORIGIN:?Set AUTH_BROWSER_ALLOWED_ORIGIN in .env or shell}

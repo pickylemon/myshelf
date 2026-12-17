@@ -3,8 +3,7 @@ package com.myshelf.auth.adapter.out.persistence;
 import com.myshelf.auth.application.port.out.RefreshTokenPersistencePort;
 import com.myshelf.auth.domain.AuthSession;
 import com.myshelf.auth.domain.RefreshToken;
-import com.myshelf.auth.error.AuthErrorCode;
-import com.myshelf.auth.exception.AuthException;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -23,11 +22,9 @@ public class RefreshTokenPersistenceAdapter implements RefreshTokenPersistencePo
   }
 
   @Override
-  public AuthSession findByTokenHash(String tokenHash) {
-    RefreshTokenEntity foundToken =
-        refreshTokenJpaRepository
-            .findByTokenHash(tokenHash)
-            .orElseThrow(() -> new AuthException(AuthErrorCode.NOT_FOUND_AUTH_SESSION));
-    return AuthSessionEntity.toDomain(foundToken.getAuthSession());
+  public Optional<AuthSession> findByTokenHash(String tokenHash) {
+    return refreshTokenJpaRepository
+        .findByTokenHash(tokenHash)
+        .map(token -> AuthSessionEntity.toDomain(token.getAuthSession()));
   }
 }

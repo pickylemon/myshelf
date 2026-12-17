@@ -17,6 +17,7 @@ import com.myshelf.auth.domain.AuthSession;
 import com.myshelf.auth.domain.RefreshToken;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -71,9 +72,12 @@ public class AuthService implements LoginUseCase, LogoutUseCase {
     // 1. refreshToken으로 해싱
     String hashed = refreshTokenPort.hash(refreshToken);
     // 2. tokenHash로 authSession 찾기
-    AuthSession foundSession = refreshTokenPersistencePort.findByTokenHash(hashed);
+    Optional<AuthSession> foundSession = refreshTokenPersistencePort.findByTokenHash(hashed);
+    // 2-1. 세션을 못찾으면 정상 종료(컨트롤러에서 쿠키 삭제 진행하도록)
+    if (foundSession.isEmpty()) return;
     // 3. 세션을 폐기하고 DB에 최초 폐기 시각을 기록한다.
-    foundSession.revoke(clock.instant());
-    authSessionPersistencePort.updateRevokedAt(foundSession);
+    AuthSession authSession = foundSession.get();
+    authSession.revoke(clock.instant());
+    authSessionPersistencePort.updateRevokedAt(authSession);
   }
 }

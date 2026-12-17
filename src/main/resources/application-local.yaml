@@ -17,3 +17,7 @@ spring:
 logging:
   level:
     org.hibernate.SQL: debug
+
+auth:
+  browser:
+    allowed-origin: http://localhost:5173
