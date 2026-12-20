@@ -7,5 +7,9 @@ import java.util.Optional;
 public interface RefreshTokenPersistencePort {
   void save(RefreshToken refreshToken);
 
-  Optional<AuthSession> findByTokenHash(String tokenHash);
+  Optional<AuthSession> findSessionByTokenHash(String tokenHash);
+
+  Optional<RefreshToken> findByTokenHash(String tokenHash, AuthSession authSession);
+
+  boolean updateUsedAt(RefreshToken refreshToken);
 }

@@ -21,4 +21,8 @@ public class AuthSession {
       this.revokedAt = instant;
     }
   }
+
+  public boolean isValid(Instant now) {
+    return now.isBefore(this.expiresAt) && revokedAt == null;
+  }
 }

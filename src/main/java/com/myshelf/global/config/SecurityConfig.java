@@ -23,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
@@ -46,7 +47,11 @@ public class SecurityConfig {
         .authorizeHttpRequests(
             auth ->
                 auth.requestMatchers(
-                        HttpMethod.POST, "/api/users", "/api/auth/login", "/api/auth/logout")
+                        HttpMethod.POST,
+                        "/api/users",
+                        "/api/auth/login",
+                        "/api/auth/logout",
+                        "/api/auth/refresh")
                     .permitAll()
                     .requestMatchers(
                         "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs", "/v3/api-docs/**")
@@ -71,8 +76,11 @@ public class SecurityConfig {
   }
 
   private static OncePerRequestFilter logoutRequestFilter(String allowedOrigin) {
-    PathPatternRequestMatcher matcher =
-        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/logout");
+    PathPatternRequestMatcher.Builder builder = PathPatternRequestMatcher.withDefaults();
+    OrRequestMatcher matcher =
+        new OrRequestMatcher(
+            builder.matcher(HttpMethod.POST, "/api/auth/logout"),
+            builder.matcher(HttpMethod.POST, "/api/auth/refresh"));
 
     return new OncePerRequestFilter() {
       @Override

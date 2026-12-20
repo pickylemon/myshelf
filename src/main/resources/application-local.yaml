@@ -18,6 +18,10 @@ logging:
   level:
     org.hibernate.SQL: debug
 
+server:
+  address: 127.0.01
+  port: 8080
+
 auth:
   browser:
     allowed-origin: http://localhost:5173

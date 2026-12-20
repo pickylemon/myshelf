@@ -11,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,7 +22,7 @@ public class RefreshController {
   private final RefreshUseCase refreshUseCase;
   private final Clock clock;
 
-  // TODO 토큰 교체와 요청 검증을 구현한 뒤 POST /api/auth/refresh를 등록한다.
+  @PostMapping("/refresh")
   public ResponseEntity<RefreshResponse> refreshAccessToken(
       @CookieValue(name = "myshelf_refresh", required = false) String refreshToken) {
     if (refreshToken == null || refreshToken.isBlank()) {

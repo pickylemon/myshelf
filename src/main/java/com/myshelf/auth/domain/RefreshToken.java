@@ -11,8 +11,14 @@ import lombok.RequiredArgsConstructor;
 @AllArgsConstructor
 public class RefreshToken {
   private final UUID id;
-  private final UUID authSessionId;
+  private final AuthSession authSession;
   private final String tokenHash;
   private final Instant createdAt;
   private Instant usedAt;
+
+  public void use(Instant now) {
+    if (this.usedAt == null) {
+      this.usedAt = now;
+    }
+  }
 }

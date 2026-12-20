@@ -1,5 +1,6 @@
 package com.myshelf.auth.adapter.out.persistence;
 
+import com.myshelf.auth.domain.AuthSession;
 import com.myshelf.auth.domain.RefreshToken;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -43,5 +44,10 @@ public class RefreshTokenEntity {
         token.getTokenHash(),
         token.getCreatedAt(),
         token.getUsedAt());
+  }
+
+  public static RefreshToken toDomain(RefreshTokenEntity token, AuthSession authSession) {
+    return new RefreshToken(
+        token.getId(), authSession, token.getTokenHash(), token.getCreatedAt(), token.getUsedAt());
   }
 }

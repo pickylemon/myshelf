@@ -17,6 +17,9 @@ import com.myshelf.auth.application.port.out.RefreshTokenPort;
 import com.myshelf.auth.config.AuthSessionProperties;
 import com.myshelf.auth.domain.AuthSession;
 import com.myshelf.auth.domain.RefreshToken;
+import com.myshelf.auth.error.AuthErrorCode;
+import com.myshelf.auth.exception.AuthException;
+import com.myshelf.global.util.UuidGenerator;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -39,14 +42,12 @@ public class AuthService implements LoginUseCase, LogoutUseCase, RefreshUseCase 
   @Override
   @Transactional
   public LoginResult login(LoginCommand loginCommand) {
-    // 1. 인증 포트에 사용자 조회와 비밀번호 검증을 맡긴다.
+    // 1. 이메일과 비밀번호로 사용자 인증
     AuthenticatedUser user =
         authenticationPort.authenticate(loginCommand.email(), loginCommand.password());
-
-    // 2. AccessToken 발급
+    // 2. Access Token 발급
     IssuedAccessToken accessToken = accessTokenIssuerPort.issue(user.userId());
-
-    // 3. 인증 세션 생성 및 저장
+    // 3. 만료 시각을 정하고 인증 세션 저장
     Instant now = clock.instant();
     Instant sessionExpiresAt = now.plus(authSessionProperties.expiration());
 
@@ -55,29 +56,26 @@ public class AuthService implements LoginUseCase, LogoutUseCase, RefreshUseCase 
 
     authSessionPersistencePort.save(authSession);
 
-    // 4. Refresh Token 생성 및 해싱, 저장
+    // 4. 첫 Refresh Token을 발급하고 해시 저장
     IssuedRefreshToken issuedRefreshToken = refreshTokenPort.issue();
-
     RefreshToken refreshToken =
-        new RefreshToken(
-            UUID.randomUUID(), authSession.getId(), issuedRefreshToken.tokenHash(), now, null);
+        new RefreshToken(UUID.randomUUID(), authSession, issuedRefreshToken.tokenHash(), now, null);
 
     refreshTokenPersistencePort.save(refreshToken);
-
-    // 6. LoginResult 반환
+    // 5. 발급한 토큰과 세션 만료 시각 반환
     return new LoginResult(accessToken, issuedRefreshToken.token(), sessionExpiresAt);
   }
 
   @Override
   @Transactional
   public void logout(String refreshToken) {
-    // 1. refreshToken으로 해싱
+    // 1. 요청의 Refresh Token 해싱
     String hashed = refreshTokenPort.hash(refreshToken);
-    // 2. tokenHash로 authSession 찾기
-    Optional<AuthSession> foundSession = refreshTokenPersistencePort.findByTokenHash(hashed);
-    // 2-1. 세션을 못찾으면 정상 종료(컨트롤러에서 쿠키 삭제 진행하도록)
+    // 2. 토큰 해시로 인증 세션 조회
+    Optional<AuthSession> foundSession = refreshTokenPersistencePort.findSessionByTokenHash(hashed);
+    // 3. 세션이 없으면 정상 종료해 컨트롤러에서 쿠키 삭제
     if (foundSession.isEmpty()) return;
-    // 3. 세션을 폐기하고 DB에 최초 폐기 시각을 기록한다.
+    // 4. 인증 세션의 최초 폐기 시각 기록
     AuthSession authSession = foundSession.get();
     authSession.revoke(clock.instant());
     authSessionPersistencePort.updateRevokedAt(authSession);
@@ -85,14 +83,42 @@ public class AuthService implements LoginUseCase, LogoutUseCase, RefreshUseCase 
 
   @Override
   @Transactional
-  public RefreshResult refresh(String refreshToken) {
-    // 1. refreshToken hash
-    String hashed = refreshTokenPort.hash(refreshToken);
-    // 2. authSession 찾기
-    Optional<AuthSession> foundSession = refreshTokenPersistencePort.findByTokenHash(hashed);
+  public RefreshResult refresh(String tokenValue) {
+    // 1. 요청의 Refresh Token 해싱
+    String hashed = refreshTokenPort.hash(tokenValue);
+    // 2. 인증 세션을 잠근 뒤 기존 Refresh Token 조회
+    AuthSession authSession =
+        authSessionPersistencePort
+            .findByTokenHashForUpdate(hashed)
+            .orElseThrow(() -> new AuthException(AuthErrorCode.REFRESH_AUTHENTICATION_FAILED));
+    RefreshToken currentToken =
+        refreshTokenPersistencePort
+            .findByTokenHash(hashed, authSession)
+            .orElseThrow(() -> new AuthException(AuthErrorCode.REFRESH_AUTHENTICATION_FAILED));
 
-    // TODO 토큰과 세션을 함께 조회하고 토큰 사용 여부와 세션 만료·폐기 여부를 검증한다.
-    // TODO 기존 토큰 사용 처리와 새 토큰 발급을 한 트랜잭션으로 구현한다.
-    throw new UnsupportedOperationException("Refresh token rotation is not implemented yet");
+    // 3. 토큰의 사용 여부와 세션의 만료·폐기 여부 확인
+    Instant now = clock.instant();
+    if (currentToken.getUsedAt() != null || !authSession.isValid(now)) {
+      throw new AuthException(AuthErrorCode.REFRESH_AUTHENTICATION_FAILED);
+    }
+
+    // 4. 미사용 토큰에만 사용 시각 기록
+    currentToken.use(clock.instant());
+    if (!refreshTokenPersistencePort.updateUsedAt(currentToken)) {
+      throw new AuthException(AuthErrorCode.REFRESH_AUTHENTICATION_FAILED);
+    }
+
+    // 5. 새 Refresh Token을 발급하고 같은 세션에 해시 저장
+    IssuedRefreshToken newlyRefreshed = refreshTokenPort.issue();
+    RefreshToken newRefreshToken =
+        new RefreshToken(
+            UuidGenerator.generate(), authSession, newlyRefreshed.tokenHash(), clock.instant());
+    refreshTokenPersistencePort.save(newRefreshToken);
+
+    // 6. 새 Access Token 발급
+    IssuedAccessToken accessToken = accessTokenIssuerPort.issue(authSession.getUserId());
+
+    // 7. 새 토큰과 기존 세션의 만료 시각 반환
+    return new RefreshResult(accessToken, newlyRefreshed.token(), authSession.getExpiresAt());
   }
 }

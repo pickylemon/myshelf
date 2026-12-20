@@ -16,15 +16,29 @@ public class RefreshTokenPersistenceAdapter implements RefreshTokenPersistencePo
   @Override
   public void save(RefreshToken refreshToken) {
     AuthSessionEntity authSession =
-        authSessionJpaRepository.getReferenceById(refreshToken.getAuthSessionId());
+        authSessionJpaRepository.getReferenceById(refreshToken.getAuthSession().getId());
     RefreshTokenEntity refreshTokenEntity = RefreshTokenEntity.from(refreshToken, authSession);
     refreshTokenJpaRepository.save(refreshTokenEntity);
   }
 
   @Override
-  public Optional<AuthSession> findByTokenHash(String tokenHash) {
+  public Optional<AuthSession> findSessionByTokenHash(String tokenHash) {
+    return refreshTokenJpaRepository
+        .findWithSessionByTokenHash(tokenHash)
+        .map(token -> AuthSessionEntity.toDomain(token.getAuthSession()));
+  }
+
+  @Override
+  public Optional<RefreshToken> findByTokenHash(String tokenHash, AuthSession authSession) {
     return refreshTokenJpaRepository
         .findByTokenHash(tokenHash)
-        .map(token -> AuthSessionEntity.toDomain(token.getAuthSession()));
+        .map(refreshToken -> RefreshTokenEntity.toDomain(refreshToken, authSession));
+  }
+
+  @Override
+  public boolean updateUsedAt(RefreshToken refreshToken) {
+    int result =
+        refreshTokenJpaRepository.useIfActive(refreshToken.getId(), refreshToken.getUsedAt());
+    return result == 1;
   }
 }
