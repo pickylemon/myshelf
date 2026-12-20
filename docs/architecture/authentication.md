@@ -484,25 +484,9 @@ public interface LoginUseCase {
 
 ## 11. Security 설정
 
-로그인 API는 인증 전 사용자가 접근해야 하므로 명시적으로 허용한다.
+회원가입과 인증 API 중 `POST /api/users`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`을 `permitAll()`로 허용한다. 보호 API는 Authorization 헤더의 Bearer JWT로 인증하며, SecurityFilterChain은 `STATELESS`를 사용한다.
 
-```text
-POST /auth/login
-→ permitAll
-```
-
-모든 `/auth/**` 요청을 일괄적으로 허용하지 않고,
-현재 인증 없이 접근해야 하는 Endpoint만 HTTP Method까지 포함해 명시한다.
-
-예:
-
-```java
-.requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
-```
-
-그 외 요청은 기본적으로 인증이 필요하도록 유지한다.
-
-`POST /users`도 회원가입을 위해 공개한다. 보호 API는 Authorization 헤더의 Bearer JWT로 인증하며, SecurityFilterChain은 `STATELESS`를 사용한다. CSRF는 현재 비활성 상태다. 예정된 쿠키 기반 갱신·로그아웃 경로의 CSRF 방어는 [인증 세션 계획](../planning/feature-6-auth-session-management.md)에서 다룬다.
+Spring Security의 기본 CSRF 필터는 비활성화한다. 대신 쿠키를 사용하는 갱신·로그아웃에는 허용된 `Origin`과 `X-MyShelf-Request: browser`를 검사하는 필터를 적용한다. [쿠키 기반 인증 요청의 CSRF와 CORS](../learning/authentication/cookie-authentication-csrf-and-cors.md)
 
 `oauth2ResourceServer(...jwt(...).authenticationEntryPoint(...))`로 Decoder와 사용자 정의 EntryPoint를 연결한다. `permitAll()`은 인가 규칙이므로 인증 필터를 생략하지 않는다. 공개 API라도 Bearer JWT를 첨부하면 검증 대상이다.
 
@@ -520,18 +504,22 @@ POST /auth/login
 - JWT Access Token 발급
 - Access Token과 만료 시각 응답
 - 로그인 시 7일 고정 만료 세션 생성, 첫 Refresh Token 해시 저장과 쿠키 발급
+- 기존 Refresh Token 소비, 같은 세션에서 토큰 교체와 Access Token 재발급
+- 로그아웃 시 제출된 토큰이 가리키는 세션 폐기와 쿠키 만료 응답
 - Bearer JWT 요청 인증 및 SecurityContext 설정
 - JWT 서명·만료 검증과 sub UUID 형식 검증
 - 필터 인증 실패의 ProblemDetail 응답
 ```
 
-갱신과 로그아웃의 구현 범위는 [인증 세션 계획](../planning/feature-6-auth-session-management.md)을 따른다. 현재 후속 작업은 다음과 같다.
+### 로그아웃 실행 흐름
 
-```text
-- Refresh Token 검증, 교체와 재사용 처리
-- Access Token 재발급
-- 로그아웃 시 해당 세션 폐기와 쿠키 삭제
-```
+1. 요청 검증 필터를 통과하면 `LogoutController`가 `myshelf_refresh` 쿠키를 확인한다. 쿠키가 있으면 `AuthService.logout()`을 호출한다.
+2. 서비스는 토큰 해시로 세션을 찾는다. 세션을 식별하면 트랜잭션 안에서 `revoked_at IS NULL`인 행에만 폐기 시각을 기록한다. 이미 폐기된 세션은 최초 시각을 유지한다. 조회 결과가 비어 있으면 쓰기 없이 정상 종료한다.
+3. 컨트롤러는 정상 종료 후 `204 No Content`와 `Max-Age=0`인 `Set-Cookie` 헤더를 반환한다. 쿠키가 없는 요청은 바로 이 단계로 간다. 조회나 폐기 중 DB 예외가 발생하면 정상 응답을 만드는 단계로 진행하지 않는다.
+
+애플리케이션의 성공 범위는 **제출된 Refresh Token으로 이후 인증을 갱신할 수 없는 상태**다. 컨트롤러가 보장하는 동작은 **Refresh Token 쿠키의 만료 지시**다. 요청 토큰을 찾지 못하면 사용자가 종료하려던 서버 세션은 식별되지 않으며 여전히 활성 상태일 수 있다. [로그아웃 성공 계약](../planning/feature-6-auth-session-management.md#로그아웃-성공-계약), [조회 결과별 학습 기록](../learning/authentication/logout-and-refresh-missing-session.md)
+
+### Bearer JWT 요청 인증
 
 JWT를 이용한 요청 인증은 Access Token 발급과 별도의 관심사로 본다.
 
