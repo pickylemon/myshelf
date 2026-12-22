@@ -23,7 +23,6 @@ import com.myshelf.global.util.UuidGenerator;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,14 +51,15 @@ public class AuthService implements LoginUseCase, LogoutUseCase, RefreshUseCase 
     Instant sessionExpiresAt = now.plus(authSessionProperties.expiration());
 
     AuthSession authSession =
-        new AuthSession(UUID.randomUUID(), user.userId(), now, sessionExpiresAt, null);
+        new AuthSession(UuidGenerator.generate(), user.userId(), now, sessionExpiresAt, null);
 
     authSessionPersistencePort.save(authSession);
 
     // 4. 첫 Refresh Token을 발급하고 해시 저장
     IssuedRefreshToken issuedRefreshToken = refreshTokenPort.issue();
     RefreshToken refreshToken =
-        new RefreshToken(UUID.randomUUID(), authSession, issuedRefreshToken.tokenHash(), now, null);
+        new RefreshToken(
+            UuidGenerator.generate(), authSession, issuedRefreshToken.tokenHash(), now, null);
 
     refreshTokenPersistencePort.save(refreshToken);
     // 5. 발급한 토큰과 세션 만료 시각 반환
