@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.myshelf.auth.application.model.IssuedAccessToken;
 import com.myshelf.auth.application.port.out.AccessTokenIssuerPort;
 import com.myshelf.user.adapter.out.persistence.UserPersistenceAdapter;
 import com.myshelf.user.domain.User;
@@ -34,6 +35,8 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 class ShelfCreateIntegrationTest {
 
+  private static final String SHELVES_URL = "/api/shelves";
+
   @Autowired MockMvc mockMvc;
   @Autowired ObjectMapper objectMapper;
   @Autowired AccessTokenIssuerPort accessTokenIssuerPort;
@@ -56,9 +59,9 @@ class ShelfCreateIntegrationTest {
   @MethodSource("validRequests")
   void createPersistsShelfWithJwtOwner(String name, String description) throws Exception {
     UUID userId = createUser();
-    String token = accessTokenIssuerPort.issue(userId);
+    IssuedAccessToken token = accessTokenIssuerPort.issue(userId);
 
-    UUID shelfId = createShelf(token, name, description);
+    UUID shelfId = createShelf(token.accessToken(), name, description);
 
     Map<String, Object> row =
         jdbcTemplate.queryForMap(
@@ -76,13 +79,13 @@ class ShelfCreateIntegrationTest {
   @Test
   void sameOwnerAndNameReturnsConflictWithoutCreatingAnotherShelf() throws Exception {
     UUID userId = createUser();
-    String token = accessTokenIssuerPort.issue(userId);
-    UUID firstShelf = createShelf(token, "읽고 싶은 책", "처음 설명");
+    IssuedAccessToken token = accessTokenIssuerPort.issue(userId);
+    UUID firstShelf = createShelf(token.accessToken(), "읽고 싶은 책", "처음 설명");
 
     mockMvc
         .perform(
-            post("/shelves")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+            post(SHELVES_URL)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(new CreateRequestBody("읽고 싶은 책", "두 번째 설명"))))
@@ -109,8 +112,10 @@ class ShelfCreateIntegrationTest {
   void differentOwnersCanCreateShelvesWithSameName() throws Exception {
     UUID firstUser = createUser();
     UUID secondUser = createUser();
-    UUID firstShelf = createShelf(accessTokenIssuerPort.issue(firstUser), "같은 이름", null);
-    UUID secondShelf = createShelf(accessTokenIssuerPort.issue(secondUser), "같은 이름", null);
+    UUID firstShelf =
+        createShelf(accessTokenIssuerPort.issue(firstUser).accessToken(), "같은 이름", null);
+    UUID secondShelf =
+        createShelf(accessTokenIssuerPort.issue(secondUser).accessToken(), "같은 이름", null);
 
     assertThat(firstShelf).isNotEqualTo(secondShelf);
     assertThat(
@@ -127,11 +132,11 @@ class ShelfCreateIntegrationTest {
   @Test
   void validJwtForDeletedUserReturnsUnauthorizedWithoutCreatingShelf() throws Exception {
     UUID userId = createUser();
-    String token = accessTokenIssuerPort.issue(userId);
+    IssuedAccessToken token = accessTokenIssuerPort.issue(userId);
     assertThat(jdbcTemplate.update("delete from users where id = ?", userId)).isEqualTo(1);
 
     // 사용자 삭제 후에도 JWT 검증은 성공한다. 이후 실패 원인은 Shelf 소유자 부재다.
-    assertThat(jwtDecoder.decode(token).getSubject()).isEqualTo(userId.toString());
+    assertThat(jwtDecoder.decode(token.accessToken()).getSubject()).isEqualTo(userId.toString());
     assertThat(
             jdbcTemplate.queryForObject(
                 "select count(*) from users where id = ?", Long.class, userId))
@@ -139,8 +144,8 @@ class ShelfCreateIntegrationTest {
 
     mockMvc
         .perform(
-            post("/shelves")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+            post(SHELVES_URL)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateRequestBody("내 서재", "설명"))))
         .andExpectAll(
@@ -161,7 +166,7 @@ class ShelfCreateIntegrationTest {
     String response =
         mockMvc
             .perform(
-                post("/shelves")
+                post(SHELVES_URL)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(

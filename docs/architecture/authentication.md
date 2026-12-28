@@ -10,7 +10,7 @@ MyShelf의 인증 기능은 `auth` feature를 중심으로 구성한다.
 2. `auth`가 `user` feature를 통해 사용자를 조회한다.
 3. 입력한 비밀번호와 저장된 비밀번호를 비교한다.
 4. 인증에 성공하면 JWT Access Token을 발급한다.
-5. 발급된 Access Token을 HTTP 응답으로 반환한다.
+5. 인증 세션과 첫 Refresh Token의 해시를 저장한다. Access Token과 만료 시각은 응답 본문에, Refresh Token 원문은 HttpOnly 쿠키에 담는다.
 6. 이후 API 요청의 Bearer JWT를 Resource Server가 검증한다.
 7. 검증된 인증 정보를 현재 요청의 SecurityContext에 설정하고 접근 정책을 적용한다.
 
@@ -125,16 +125,15 @@ LoginController는 LoginRequest를 LoginCommand로 바꾸고, UseCase가 반환�
 
 입력 필드와 응답의 실제 정의는 [로그인 웹 Adapter](../../src/main/java/com/myshelf/auth/adapter/in/web)를 기준으로 한다.
 
+`LoginController`는 HTTP 200 응답 본문에 Access Token과 만료 시각을 담는다. Refresh Token 원문은 `myshelf_refresh` 쿠키로 전달한다. 쿠키의 속성은 HttpOnly, Secure, SameSite=Lax, Path=`/api/auth`이며 Domain은 생략한다. `Max-Age`는 세션 만료 시각까지 남은 시간으로 계산한다.
+
 ---
 
 ## 11. Security 설정
 
-SecurityConfig의 단일 SecurityFilterChain을 사용한다.
+회원가입과 인증 API 중 `POST /api/users`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`을 `permitAll()`로 허용한다. 보호 API는 Authorization 헤더의 Bearer JWT로 인증하며, SecurityFilterChain은 `STATELESS`를 사용한다.
 
-- `POST /users`, `POST /auth/login`과 Swagger UI·OpenAPI 경로는 인증 없이 접근할 수 있다.
-- 그 외 요청은 인증을 요구한다. 인증과 리소스 소유권 검증은 별개이며 소유권은 각 업무 UseCase에서 확인한다.
-- STATELESS로 인증을 HTTP 세션에 저장하지 않고 Authorization 헤더 기반 API로 CSRF를 비활성화한다.
-- Resource Server에 JwtDecoder와 사용자 정의 EntryPoint를 연결한다. `permitAll()`은 Bearer 인증 필터를 생략하지 않는다.
+Spring Security의 기본 CSRF 필터는 비활성화한다. 대신 쿠키를 사용하는 갱신·로그아웃에는 허용된 `Origin`과 `X-MyShelf-Request: browser`를 검사하는 필터를 적용한다. [쿠키 기반 인증 요청의 CSRF와 CORS](../learning/authentication/cookie-authentication-csrf-and-cors.md)
 
 정확한 경로·체인 설정은 [SecurityConfig](../../src/main/java/com/myshelf/global/config/SecurityConfig.java)를 확인한다. 공개 경로에 잘못된 토큰을 보내는 사례는 [Resource Server 학습](../learning/authentication/oauth2-resource-server.md)에 설명한다.
 
@@ -150,21 +149,24 @@ SecurityConfig의 단일 SecurityFilterChain을 사용한다.
 - BCrypt 비밀번호 비교
 - 인증 실패 처리
 - JWT Access Token 발급
-- Access Token HTTP 응답
+- Access Token과 만료 시각 응답
+- 로그인 시 7일 고정 만료 세션 생성, 첫 Refresh Token 해시 저장과 쿠키 발급
+- 기존 Refresh Token 소비, 같은 세션에서 토큰 교체와 Access Token 재발급
+- 로그아웃 시 제출된 토큰이 가리키는 세션 폐기와 쿠키 만료 응답
 - Bearer JWT 요청 인증 및 SecurityContext 설정
 - JWT 서명·만료 검증과 sub UUID 형식 검증
 - 필터 인증 실패의 ProblemDetail 응답
 ```
 
-다음 기능은 현재 인증 기능 범위에 포함하지 않는다.
+### 로그아웃 실행 흐름
 
-```text
-- Refresh Token
-- Redis 기반 Token 관리
-- 로그아웃 Token blacklist
-- Access Token 재발급
-- 별도 Authorization Server
-```
+1. 요청 검증 필터를 통과하면 `LogoutController`가 `myshelf_refresh` 쿠키를 확인한다. 쿠키가 있으면 `AuthService.logout()`을 호출한다.
+2. 서비스는 토큰 해시로 세션을 찾는다. 세션을 식별하면 트랜잭션 안에서 `revoked_at IS NULL`인 행에만 폐기 시각을 기록한다. 이미 폐기된 세션은 최초 시각을 유지한다. 조회 결과가 비어 있으면 쓰기 없이 정상 종료한다.
+3. 컨트롤러는 정상 종료 후 `204 No Content`와 `Max-Age=0`인 `Set-Cookie` 헤더를 반환한다. 쿠키가 없는 요청은 바로 이 단계로 간다. 조회나 폐기 중 DB 예외가 발생하면 정상 응답을 만드는 단계로 진행하지 않는다.
+
+애플리케이션의 성공 범위는 **제출된 Refresh Token으로 이후 인증을 갱신할 수 없는 상태**다. 컨트롤러가 보장하는 동작은 **Refresh Token 쿠키의 만료 지시**다. 요청 토큰을 찾지 못하면 사용자가 종료하려던 서버 세션은 식별되지 않으며 여전히 활성 상태일 수 있다. [로그아웃 성공 계약](../planning/feature-6-auth-session-management.md#로그아웃-성공-계약), [조회 결과별 학습 기록](../learning/authentication/logout-and-refresh-missing-session.md)
+
+### Bearer JWT 요청 인증
 
 JWT를 이용한 요청 인증은 Access Token 발급과 별도의 관심사로 본다.
 
