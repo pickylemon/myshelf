@@ -5,3 +5,17 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod, redis
       AUTH_BROWSER_ALLOWED_ORIGIN: ${AUTH_BROWSER_ALLOWED_ORIGIN:?Set AUTH_BROWSER_ALLOWED_ORIGIN in .env or shell}
+
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /opt/myshelf/nginx/conf.d:/etc/nginx/conf.d:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /opt/myshelf/frontend/dist:/usr/share/nginx/html:ro
+      - /opt/myshelf/certbot/webroot:/var/www/certbot:ro

@@ -47,7 +47,7 @@ rollback() {
   mv -Tf -- "$restore_env" "$ENV_FILE" || return 1
   local -a compose=(sudo -n docker compose -p myshelf --project-directory "$BASE_DIR" --env-file "$ENV_FILE" -f "$CURRENT/compose.yaml" -f "$CURRENT/compose.prod.yaml")
   "${compose[@]}" config --quiet || return 1
-  "${compose[@]}" up -d --pull never || return 1
+  "${compose[@]}" up -d --pull never --remove-orphans || return 1
   local container_id running_image
   container_id="$("${compose[@]}" ps -q app)" || return 1
   [[ -n "$container_id" ]] || return 1
