@@ -73,6 +73,7 @@ class AuthSessionIntegrationTest {
 
     assertThat(rotatedCookie.getValue()).isNotEqualTo(firstCookie.getValue());
 
+    // 교체 응답을 받은 뒤에도 이전 쿠키를 직접 다시 보내 서버가 재사용을 거절하는지 본다.
     sessionPost(REFRESH_URL, firstCookie)
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("REFRESH_AUTHENTICATION_FAILED"));
@@ -86,6 +87,7 @@ class AuthSessionIntegrationTest {
         .andExpect(status().isNoContent())
         .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
 
+    // 쿠키 만료 지시와 별개로, 기존 쿠키 값을 다시 보내도 서버에서 갱신을 차단해야 한다.
     sessionPost(REFRESH_URL, cookie)
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("REFRESH_AUTHENTICATION_FAILED"));
@@ -94,6 +96,7 @@ class AuthSessionIntegrationTest {
   @Test
   void 같은_쿠키로_동시에_갱신하면_한_요청만_성공한다() throws Exception {
     Cookie cookie = login();
+    // 두 작업을 요청 직전까지 준비시킨 뒤 함께 풀어, 같은 토큰으로 갱신을 경합시킨다.
     CountDownLatch requestsReady = new CountDownLatch(2);
     CountDownLatch startRequests = new CountDownLatch(1);
     Callable<Integer> refresh =
@@ -109,12 +112,14 @@ class AuthSessionIntegrationTest {
       try {
         assertThat(requestsReady.await(5, TimeUnit.SECONDS)).isTrue();
       } finally {
+        // 준비 확인이 실패해도 출발 신호를 보내 대기 중인 작업을 풀어 준다.
         startRequests.countDown();
       }
       assertThat(new int[] {first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)})
           .containsExactlyInAnyOrder(HttpStatus.OK.value(), HttpStatus.UNAUTHORIZED.value());
     }
 
+    // 응답이 하나만 성공한 뒤 실제 DB에도 이 사용자의 미사용 토큰이 하나만 남아야 한다.
     Long unusedTokenCount =
         jdbcTemplate.queryForObject(
             """
@@ -129,6 +134,7 @@ class AuthSessionIntegrationTest {
   }
 
   private Cookie login() throws Exception {
+    // 사용자 준비는 어댑터로 하고, 갱신에 쓸 쿠키는 실제 로그인 응답에서 받는다.
     String email = "auth-session-" + userId + "@example.com";
     userPersistenceAdapter.save(new User(userId, email, passwordEncoder.encode(PASSWORD)));
 

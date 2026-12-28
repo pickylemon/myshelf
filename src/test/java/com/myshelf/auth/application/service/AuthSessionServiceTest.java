@@ -36,6 +36,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+// 외부 포트를 모킹해 실패 판단과 후속 호출 여부, 정상 경로의 실행 순서를 확인한다.
 @ExtendWith(MockitoExtension.class)
 class AuthSessionServiceTest {
 
@@ -77,12 +78,14 @@ class AuthSessionServiceTest {
                 assertThat(ex.getErrorCode())
                     .isEqualTo(AuthErrorCode.REFRESH_AUTHENTICATION_FAILED));
 
+    // 세션을 식별하지 못하면 토큰을 추가로 조회하거나 발급할 근거가 없다.
     verifyNoInteractions(refreshTokenPersistencePort, accessTokenIssuerPort);
     verify(refreshTokenPort, never()).issue();
   }
 
   @Test
   void 세션이_만료되면_기존_토큰을_소비하거나_새_토큰을_발급하지_않는다() {
+    // 미사용 토큰을 주고 만료 시각을 현재와 맞춰, 서비스가 만료 경계에서 차단하는지 본다.
     AuthSession session = sessionExpiringAt(NOW);
     givenRefreshToken(session);
 
@@ -101,6 +104,7 @@ class AuthSessionServiceTest {
 
   @Test
   void 토큰_소비에_실패하면_새_토큰을_발급하거나_저장하지_않는다() {
+    // 사전 검증을 통과한 뒤 DB가 조건부 UPDATE를 거절한 상황을 재현한다.
     RefreshToken token = givenRefreshToken(sessionExpiringAt(NOW.plusSeconds(600)));
     when(refreshTokenPersistencePort.updateUsedAt(token)).thenReturn(false);
 
@@ -111,6 +115,7 @@ class AuthSessionServiceTest {
                 assertThat(ex.getErrorCode())
                     .isEqualTo(AuthErrorCode.REFRESH_AUTHENTICATION_FAILED));
 
+    // 객체에 사용 시각을 표시해도 DB 소비에 실패하면 토큰 발급으로 이어져서는 안 된다.
     assertThat(token.getUsedAt()).isEqualTo(NOW);
     verify(refreshTokenPersistencePort, never()).save(any());
     verify(refreshTokenPort, never()).issue();
@@ -119,6 +124,7 @@ class AuthSessionServiceTest {
 
   @Test
   void 로그아웃할_세션이_없으면_폐기를_시도하지_않는다() {
+    // 갱신과 달리, 로그아웃은 해시로 세션을 식별하지 못해도 예외 없이 끝나야 한다.
     when(refreshTokenPort.hash(TOKEN_VALUE)).thenReturn(TOKEN_HASH);
     when(refreshTokenPersistencePort.findSessionByTokenHash(TOKEN_HASH))
         .thenReturn(Optional.empty());
@@ -143,6 +149,7 @@ class AuthSessionServiceTest {
 
     RefreshResult result = authService.refresh(TOKEN_VALUE);
 
+    // 같은 세션의 미사용 토큰이 동시에 두 개 생기지 않도록 기존 토큰을 먼저 소비해야 한다.
     ArgumentCaptor<RefreshToken> savedToken = ArgumentCaptor.forClass(RefreshToken.class);
     InOrder order =
         inOrder(
@@ -157,6 +164,7 @@ class AuthSessionServiceTest {
     order.verify(refreshTokenPersistencePort).save(savedToken.capture());
     order.verify(accessTokenIssuerPort).issue(session.getUserId());
 
+    // 교체 토큰은 기존 세션에 속하고, 갱신 결과는 그 세션의 원래 만료 시각을 유지해야 한다.
     assertThat(currentToken.getUsedAt()).isEqualTo(NOW);
     assertThat(savedToken.getValue().getId()).isNotEqualTo(currentToken.getId());
     assertThat(savedToken.getValue().getAuthSession()).isSameAs(session);
