@@ -1,5 +1,7 @@
 package com.myshelf.auth.application.port.in;
 
+import com.myshelf.auth.application.model.LoginResult;
+
 public interface LoginUseCase {
-  String login(LoginCommand loginCommand);
+  LoginResult login(LoginCommand loginCommand);
 }

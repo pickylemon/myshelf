@@ -12,17 +12,19 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
 @SecurityRequirement(name = "bearerAuth")
+@RequestMapping("/api/books/search")
 public class BookSearchController {
   private final ExternalBookSearchUseCase externalBookSearchUseCase;
 
   // 최초 도서 검색
-  @GetMapping("/books/search")
+  @GetMapping
   public ResponseEntity<ExternalBookSearchResponse> search(
       @AuthenticationPrincipal Jwt jwt, @RequestParam @NotBlank String keyword) {
     UUID userId = JwtUserIdResolver.resolveUserId(jwt);
@@ -32,7 +34,7 @@ public class BookSearchController {
   }
 
   // '더보기' 도서 검색
-  @GetMapping("/books/search/{searchId}")
+  @GetMapping("/{searchId}")
   public ResponseEntity<ExternalBookSearchResponse> loadMore(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID searchId) {
     UUID userId = JwtUserIdResolver.resolveUserId(jwt);

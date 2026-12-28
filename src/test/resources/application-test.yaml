@@ -17,3 +17,7 @@ spring:
   data:
     redis:
       database: 1
+
+auth:
+  browser:
+    allowed-origin: http://localhost:5173

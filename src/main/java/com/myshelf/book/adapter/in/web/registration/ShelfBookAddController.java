@@ -14,16 +14,18 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
 @SecurityRequirement(name = "bearerAuth")
+@RequestMapping("/api/shelves")
 public class ShelfBookAddController {
   private final ShelfBookAddUseCase shelfBookAddUseCase;
 
   // 서재에 도서 등록
-  @PostMapping("/shelves/{shelfId}/books")
+  @PostMapping("/{shelfId}/books")
   public ResponseEntity<ShelfBookAddResponse> add(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID shelfId,

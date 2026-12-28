@@ -4,3 +4,7 @@ spring:
     driver-class-name: org.postgresql.Driver
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+
+auth:
+  browser:
+    allowed-origin: ${AUTH_BROWSER_ALLOWED_ORIGIN}

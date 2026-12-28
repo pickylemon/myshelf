@@ -26,6 +26,8 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 class UserSignUpIntegrationTest {
 
+  private static final String USERS_URL = "/api/users";
+
   @Autowired MockMvc mockMvc;
 
   @Autowired ObjectMapper objectMapper;
@@ -38,7 +40,7 @@ class UserSignUpIntegrationTest {
 
     String responseBody =
         mockMvc
-            .perform(post("/users").contentType(MediaType.APPLICATION_JSON).content(requestBody))
+            .perform(post(USERS_URL).contentType(MediaType.APPLICATION_JSON).content(requestBody))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()
@@ -56,11 +58,11 @@ class UserSignUpIntegrationTest {
         objectMapper.writeValueAsString(new SignUpRequestBody(uniqueEmail(), "Abcdefg1!"));
 
     mockMvc
-        .perform(post("/users").contentType(MediaType.APPLICATION_JSON).content(requestBody))
+        .perform(post(USERS_URL).contentType(MediaType.APPLICATION_JSON).content(requestBody))
         .andExpect(status().isCreated());
 
     mockMvc
-        .perform(post("/users").contentType(MediaType.APPLICATION_JSON).content(requestBody))
+        .perform(post(USERS_URL).contentType(MediaType.APPLICATION_JSON).content(requestBody))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("DUPLICATE_EMAIL"));
   }

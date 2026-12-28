@@ -16,15 +16,17 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
+@RequestMapping("/api/shelf-books")
 public class ShelfBookController {
   private final ShelfBookUpdateUseCase shelfBookUpdateUseCase;
   private final ShelfBookRemoveUseCase shelfBookRemoveUseCase;
 
-  @PatchMapping("/shelf-books/{shelfBookId}")
+  @PatchMapping("/{shelfBookId}")
   public ResponseEntity<Void> updateMemo(
       @PathVariable @NotNull UUID shelfBookId,
       @AuthenticationPrincipal Jwt jwt,
@@ -38,7 +40,7 @@ public class ShelfBookController {
     return ResponseEntity.noContent().build();
   }
 
-  @DeleteMapping("/shelf-books")
+  @DeleteMapping()
   public ResponseEntity<Void> removeShelfBook(
       @AuthenticationPrincipal Jwt jwt, @RequestBody @Valid ShelfBookDeleteRequest deleteRequest) {
     UUID userId = JwtUserIdResolver.resolveUserId(jwt);

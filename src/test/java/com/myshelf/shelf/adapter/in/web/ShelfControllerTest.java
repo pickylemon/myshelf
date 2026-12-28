@@ -58,6 +58,10 @@ import tools.jackson.databind.ObjectMapper;
 @Import({SecurityConfig.class, ProblemDetailAuthenticationEntryPoint.class})
 class ShelfControllerTest {
 
+  private static final String SHELVES_URL = "/api/shelves";
+  private static final String SHELF_URL = "/api/shelves/{shelfId}";
+  private static final String SHELF_BOOKS_URL = "/api/shelves/{shelfId}/books";
+
   private static final UUID USER_ID = UUID.randomUUID();
 
   @Autowired MockMvc mockMvc;
@@ -77,7 +81,7 @@ class ShelfControllerTest {
   void 서재별_도서_목록의_ID가_UUID가_아니면_400이다() throws Exception {
     mockMvc
         .perform(
-            get("/shelves/not-a-uuid/books")
+            get("/api/shelves/not-a-uuid/books")
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isBadRequest());
     verifyNoInteractions(shelfBookListUseCase);
@@ -109,7 +113,7 @@ class ShelfControllerTest {
 
     mockMvc
         .perform(
-            get("/shelves/{id}/books", shelfId)
+            get(SHELF_BOOKS_URL, shelfId)
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(1))
@@ -130,7 +134,7 @@ class ShelfControllerTest {
     when(shelfBookListUseCase.list(shelfId, USER_ID)).thenReturn(List.of());
     mockMvc
         .perform(
-            get("/shelves/{id}/books", shelfId)
+            get(SHELF_BOOKS_URL, shelfId)
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isOk())
         .andExpect(content().json("[]"));
@@ -144,7 +148,7 @@ class ShelfControllerTest {
         .thenThrow(new ShelfException(ShelfErrorCode.SHELF_NOT_FOUND));
     mockMvc
         .perform(
-            get("/shelves/{id}/books", shelfId)
+            get(SHELF_BOOKS_URL, shelfId)
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("SHELF_NOT_FOUND"));
@@ -153,9 +157,7 @@ class ShelfControllerTest {
   /** 새 목록 경로에도 실제 보안 설정의 인증 차단이 적용된다. */
   @Test
   void 미인증_서재별_도서_목록은_401이다() throws Exception {
-    mockMvc
-        .perform(get("/shelves/{id}/books", UUID.randomUUID()))
-        .andExpect(status().isUnauthorized());
+    mockMvc.perform(get(SHELF_BOOKS_URL, UUID.randomUUID())).andExpect(status().isUnauthorized());
     verifyNoInteractions(shelfBookListUseCase);
   }
 
@@ -196,7 +198,7 @@ class ShelfControllerTest {
   void 생성_입력이_잘못되면_UseCase_호출_없이_400을_반환한다(String name, String description) throws Exception {
     mockMvc
         .perform(
-            post("/shelves")
+            post(SHELVES_URL)
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateRequestBody(name, description))))
@@ -214,7 +216,7 @@ class ShelfControllerTest {
 
     mockMvc
         .perform(
-            post("/shelves")
+            post(SHELVES_URL)
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateRequestBody(name, description))))
@@ -233,7 +235,7 @@ class ShelfControllerTest {
 
     mockMvc
         .perform(
-            post("/shelves")
+            post(SHELVES_URL)
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -254,7 +256,7 @@ class ShelfControllerTest {
 
     mockMvc
         .perform(
-            post("/shelves")
+            post(SHELVES_URL)
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateRequestBody("내 서재", null))))
@@ -274,7 +276,7 @@ class ShelfControllerTest {
 
     mockMvc
         .perform(
-            post("/shelves")
+            post(SHELVES_URL)
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new CreateRequestBody("내 서재", null))))
@@ -303,7 +305,7 @@ class ShelfControllerTest {
                 new Shelf(secondId, "인문", null, USER_ID, createdAt, updatedAt)));
 
     mockMvc
-        .perform(get("/shelves").with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
+        .perform(get(SHELVES_URL).with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.length()").value(2))
@@ -330,7 +332,7 @@ class ShelfControllerTest {
     when(shelfListUseCase.list(USER_ID)).thenReturn(List.of());
 
     mockMvc
-        .perform(get("/shelves").with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
+        .perform(get(SHELVES_URL).with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
         .andExpect(content().json("[]"));
@@ -351,8 +353,7 @@ class ShelfControllerTest {
 
     mockMvc
         .perform(
-            get("/shelves/{shelfId}", shelfId)
-                .with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
+            get(SHELF_URL, shelfId).with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isOk())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.id").value(shelfId.toString()))
@@ -376,8 +377,7 @@ class ShelfControllerTest {
 
     mockMvc
         .perform(
-            get("/shelves/{shelfId}", shelfId)
-                .with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
+            get(SHELF_URL, shelfId).with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.status").value(404))
@@ -392,7 +392,8 @@ class ShelfControllerTest {
   void 단건_조회_ID가_잘못되면_UseCase_호출_없이_400을_반환한다() throws Exception {
     mockMvc
         .perform(
-            get("/shelves/not-a-uuid").with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
+            get("/api/shelves/not-a-uuid")
+                .with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isBadRequest());
 
     verifyNoInteractions(shelfGetUseCase, shelfListUseCase);
@@ -410,7 +411,7 @@ class ShelfControllerTest {
 
     mockMvc
         .perform(
-            put("/shelves/{shelfId}", shelfId)
+            put(SHELF_URL, shelfId)
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRequestBody("새 이름", "새 설명"))))
@@ -432,7 +433,7 @@ class ShelfControllerTest {
   void 수정_입력이_잘못되면_UseCase_호출_없이_400을_반환한다(String name, String description) throws Exception {
     mockMvc
         .perform(
-            put("/shelves/{shelfId}", UUID.randomUUID())
+            put(SHELF_URL, UUID.randomUUID())
                 .with(jwt().jwt(token -> token.subject(USER_ID.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateRequestBody(name, description))))
@@ -448,8 +449,7 @@ class ShelfControllerTest {
 
     mockMvc
         .perform(
-            delete("/shelves/{shelfId}", shelfId)
-                .with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
+            delete(SHELF_URL, shelfId).with(jwt().jwt(token -> token.subject(USER_ID.toString()))))
         .andExpect(status().isNoContent())
         .andExpect(content().string(""));
 
@@ -457,10 +457,10 @@ class ShelfControllerTest {
   }
 
   private static Stream<Arguments> 인증이_필요한_요청() {
-    String detailPath = "/shelves/00000000-0000-0000-0000-000000000001";
+    String detailPath = "/api/shelves/00000000-0000-0000-0000-000000000001";
     return Stream.of(
-        Arguments.of(HttpMethod.POST, "/shelves"),
-        Arguments.of(HttpMethod.GET, "/shelves"),
+        Arguments.of(HttpMethod.POST, SHELVES_URL),
+        Arguments.of(HttpMethod.GET, SHELVES_URL),
         Arguments.of(HttpMethod.GET, detailPath),
         Arguments.of(HttpMethod.PUT, detailPath),
         Arguments.of(HttpMethod.DELETE, detailPath));

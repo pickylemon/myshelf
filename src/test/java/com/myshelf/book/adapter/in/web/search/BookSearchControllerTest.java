@@ -45,6 +45,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import({SecurityConfig.class, ProblemDetailAuthenticationEntryPoint.class})
 class BookSearchControllerTest {
 
+  private static final String BOOK_SEARCH_URL = "/api/books/search";
+  private static final String BOOK_SEARCH_PAGE_URL = "/api/books/search/{searchId}";
+
   @Autowired MockMvc mockMvc;
 
   @MockitoBean ExternalBookSearchUseCase externalBookSearchUseCase;
@@ -77,10 +80,10 @@ class BookSearchControllerTest {
     MockHttpServletRequestBuilder request;
     if (initialSearch) {
       when(externalBookSearchUseCase.search(userId, "자바")).thenReturn(response);
-      request = get("/books/search").param("keyword", "자바");
+      request = get(BOOK_SEARCH_URL).param("keyword", "자바");
     } else {
       when(externalBookSearchUseCase.loadMore(userId, searchId)).thenReturn(response);
-      request = get("/books/search/{searchId}", searchId);
+      request = get(BOOK_SEARCH_PAGE_URL, searchId);
     }
 
     mockMvc
@@ -112,7 +115,7 @@ class BookSearchControllerTest {
   @NullAndEmptySource
   @ValueSource(strings = {" ", "\t\n"})
   void 검색어가_없거나_공백이면_UseCase_호출_전에_400으로_거부한다(String keyword) throws Exception {
-    MockHttpServletRequestBuilder request = get("/books/search");
+    MockHttpServletRequestBuilder request = get(BOOK_SEARCH_URL);
     if (keyword != null) {
       request.param("keyword", keyword);
     }
@@ -125,7 +128,8 @@ class BookSearchControllerTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/books/search", "/books/search/00000000-0000-0000-0000-000000000001"})
+  @ValueSource(
+      strings = {BOOK_SEARCH_URL, "/api/books/search/00000000-0000-0000-0000-000000000001"})
   void 토큰이_없으면_검색_엔드포인트는_401로_거부한다(String path) throws Exception {
     mockMvc
         .perform(get(path).param("keyword", "자바"))
@@ -140,7 +144,7 @@ class BookSearchControllerTest {
   void 검색_ID가_UUID가_아니면_UseCase_호출_전에_400으로_거부한다() throws Exception {
     mockMvc
         .perform(
-            get("/books/search/not-a-uuid")
+            get("/api/books/search/not-a-uuid")
                 .with(jwt().jwt(token -> token.subject(UUID.randomUUID().toString()))))
         .andExpect(status().isBadRequest());
 
@@ -157,7 +161,7 @@ class BookSearchControllerTest {
 
     mockMvc
         .perform(
-            get("/books/search/{searchId}", searchId)
+            get(BOOK_SEARCH_PAGE_URL, searchId)
                 .with(jwt().jwt(token -> token.subject(userId.toString()))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.books").isArray())
@@ -178,7 +182,7 @@ class BookSearchControllerTest {
     // when, then
     mockMvc
         .perform(
-            get("/books/search/{searchId}", searchId)
+            get(BOOK_SEARCH_PAGE_URL, searchId)
                 .with(jwt().jwt(token -> token.subject(userId.toString()))))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
@@ -202,7 +206,7 @@ class BookSearchControllerTest {
 
     mockMvc
         .perform(
-            get("/books/search")
+            get(BOOK_SEARCH_URL)
                 .param("keyword", "java")
                 .with(jwt().jwt(token -> token.subject(userId.toString()))))
         .andExpect(status().is(expectedStatus.value()))
@@ -236,7 +240,7 @@ class BookSearchControllerTest {
 
     mockMvc
         .perform(
-            get("/books/search/{searchId}", searchId)
+            get(BOOK_SEARCH_PAGE_URL, searchId)
                 .with(jwt().jwt(token -> token.subject(userId.toString()))))
         .andExpect(status().isServiceUnavailable())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
@@ -258,7 +262,7 @@ class BookSearchControllerTest {
 
     mockMvc
         .perform(
-            get("/books/search/{searchId}", searchId)
+            get(BOOK_SEARCH_PAGE_URL, searchId)
                 .with(jwt().jwt(token -> token.subject(userId.toString()))))
         .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))

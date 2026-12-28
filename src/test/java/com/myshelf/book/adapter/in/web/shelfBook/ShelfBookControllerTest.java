@@ -38,6 +38,9 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(ShelfBookController.class)
 @Import({SecurityConfig.class, ProblemDetailAuthenticationEntryPoint.class})
 class ShelfBookControllerTest {
+
+  private static final String SHELF_BOOKS_URL = "/api/shelf-books";
+  private static final String SHELF_BOOK_URL = "/api/shelf-books/{id}";
   @Autowired MockMvc mockMvc;
   @Autowired ObjectMapper objectMapper;
   @MockitoBean ShelfBookUpdateUseCase updateUseCase;
@@ -50,7 +53,7 @@ class ShelfBookControllerTest {
     UUID userId = UUID.randomUUID();
     mockMvc
         .perform(
-            patch("/shelf-books/{id}", UUID.randomUUID())
+            patch(SHELF_BOOK_URL, UUID.randomUUID())
                 .with(jwt().jwt(token -> token.subject(userId.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -69,7 +72,7 @@ class ShelfBookControllerTest {
     UUID linkId = UUID.randomUUID();
     mockMvc
         .perform(
-            patch("/shelf-books/{id}", linkId)
+            patch(SHELF_BOOK_URL, linkId)
                 .with(jwt().jwt(token -> token.subject(userId.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new ShelfBookMemoUpdateRequest(memo))))
@@ -89,7 +92,7 @@ class ShelfBookControllerTest {
     UUID linkId = UUID.randomUUID();
     mockMvc
         .perform(
-            patch("/shelf-books/{id}", linkId)
+            patch(SHELF_BOOK_URL, linkId)
                 .with(jwt().jwt(token -> token.subject(userId.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
@@ -104,7 +107,7 @@ class ShelfBookControllerTest {
     List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID());
     mockMvc
         .perform(
-            delete("/shelf-books")
+            delete(SHELF_BOOKS_URL)
                 .with(jwt().jwt(token -> token.subject(userId.toString())))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new ShelfBookDeleteRequest(ids))))
@@ -119,7 +122,7 @@ class ShelfBookControllerTest {
   void 잘못된_삭제_요청은_400이다(String body) throws Exception {
     mockMvc
         .perform(
-            delete("/shelf-books")
+            delete(SHELF_BOOKS_URL)
                 .with(jwt())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
@@ -142,7 +145,7 @@ class ShelfBookControllerTest {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void 미인증_메모_수정과_삭제는_401이다(boolean deleting) throws Exception {
-    var request = deleting ? delete("/shelf-books") : patch("/shelf-books/{id}", UUID.randomUUID());
+    var request = deleting ? delete(SHELF_BOOKS_URL) : patch(SHELF_BOOK_URL, UUID.randomUUID());
     mockMvc
         .perform(request.contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isUnauthorized())
@@ -157,7 +160,7 @@ class ShelfBookControllerTest {
     UUID userId = UUID.randomUUID();
     UUID linkId = UUID.randomUUID();
     var failure = new BookException(BookErrorCode.SHELF_BOOK_NOT_FOUND);
-    var request = deleting ? delete("/shelf-books") : patch("/shelf-books/{id}", linkId);
+    var request = deleting ? delete(SHELF_BOOKS_URL) : patch(SHELF_BOOK_URL, linkId);
     String body;
     if (deleting) {
       doThrow(failure)
